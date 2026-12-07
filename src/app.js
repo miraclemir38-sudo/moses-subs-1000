@@ -3,6 +3,15 @@ import { fetchChannelBundle, loadRemoteHistory, resolveChannel } from './lib/api
 import { seoulDate } from './lib/format.js'
 import { baselineSubs, buildExport, mergeSnapshots, parseImport, upsertSnapshot } from './lib/history.js'
 import { crossedMilestones } from './lib/milestones.js'
+import {
+  buildDemoQuestions,
+  collectQuestionComments,
+  formatCandidateList,
+  mergeQuestionCache,
+  parseQuestionBundle,
+  presentQuestions,
+  toExportQuestions,
+} from './lib/questions.js'
 import { renderApp } from './ui/view.js'
 
 function cleanKey(value) {
@@ -36,6 +45,11 @@ export function createApp(root, options = {}) {
     canInstall: false,
     celebrated: [],
     assetBase: options.assetBase || './',
+    questions: null,
+    questionsLoading: false,
+    questionsPane: 'list',
+    questionsFilter: 'all',
+    hideDone: false,
   }
 
   let inflight = Promise.resolve()
@@ -71,7 +85,7 @@ export function createApp(root, options = {}) {
   function screenFromHash() {
     if (!syncHash) return 'dashboard'
     const hash = location.hash.replace(/^#\/?/, '')
-    if (hash === 'videos' || hash === 'history' || hash === 'settings') return hash
+    if (hash === 'videos' || hash === 'history' || hash === 'settings' || hash === 'questions') return hash
     return 'dashboard'
   }
 
@@ -87,6 +101,7 @@ export function createApp(root, options = {}) {
     state.channel = demo.channel
     state.videos = demo.videos
     state.history = demo.history
+    state.questions = buildDemoQuestions(now())
     state.fetchedAt = now().toISOString()
     state.error = null
     state.confirm = null
@@ -218,6 +233,7 @@ export function createApp(root, options = {}) {
     state.draft = { apiKey: '', channel: '' }
     state.history = storage.loadHistory(settings.channelId)
     state.celebrated = storage.loadCelebrated(settings.channelId)
+    state.questions = storage.loadQuestions(settings.channelId)
     state.channel = null
     state.videos = []
     state.fetchedAt = null
@@ -263,6 +279,7 @@ export function createApp(root, options = {}) {
     if (state.settings) {
       state.history = storage.loadHistory(state.settings.channelId)
       state.celebrated = storage.loadCelebrated(state.settings.channelId)
+      state.questions = storage.loadQuestions(state.settings.channelId)
       state.screen = 'dashboard'
       render()
       track(refresh())
@@ -278,7 +295,7 @@ export function createApp(root, options = {}) {
       render()
       return
     }
-    const payload = buildExport(state.settings, state.history, now())
+    const payload = buildExport(state.settings, state.history, now(), toExportQuestions(state.questions))
     const filename = `subs1000-history-${seoulDate(now())}.json`
     const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -289,7 +306,7 @@ export function createApp(root, options = {}) {
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-    state.notice = '기록 파일을 내려받았습니다. API 키는 들어 있지 않아요.'
+    state.notice = '기록 파일을 내려받았습니다. API 키와 댓글 작성자 이름은 들어 있지 않아요.'
     render()
   }
 
@@ -309,9 +326,18 @@ export function createApp(root, options = {}) {
     }
     try {
       const incoming = parseImport(data, state.settings.channelId)
-      state.history = mergeSnapshots(state.history, incoming)
-      storage.saveHistory(state.settings.channelId, state.history)
-      state.notice = `${incoming.length}일치 기록을 가져와 합쳤습니다.`
+      if (incoming.length) {
+        state.history = mergeSnapshots(state.history, incoming)
+        storage.saveHistory(state.settings.channelId, state.history)
+      }
+      const bundle = parseQuestionBundle(data)
+      if (bundle) {
+        state.questions = mergeQuestionCache(state.questions, bundle)
+        storage.saveQuestions(state.settings.channelId, state.questions)
+      }
+      if (incoming.length && bundle) state.notice = `${incoming.length}일치 기록과 질문 표시를 가져와 합쳤습니다.`
+      else if (bundle) state.notice = '질문 표시를 가져와 합쳤습니다.'
+      else state.notice = `${incoming.length}일치 기록을 가져와 합쳤습니다.`
     } catch (error) {
       state.notice = error instanceof Error ? error.message : '가져오지 못했어요.'
     }
@@ -366,6 +392,7 @@ export function createApp(root, options = {}) {
       state.fetchedAt = null
       state.celebrated = []
       state.celebration = null
+      state.questions = null
       state.screen = 'setup'
       state.danger = null
       state.notice = '이 기기의 키와 기록을 지웠어요.'
@@ -374,7 +401,7 @@ export function createApp(root, options = {}) {
   }
 
   function go(screen) {
-    if (!['dashboard', 'videos', 'history', 'settings'].includes(screen)) return
+    if (!['dashboard', 'videos', 'history', 'settings', 'questions'].includes(screen)) return
     if (screen === 'settings' && state.screen !== 'settings') {
       state.draft = {
         apiKey: '',
@@ -407,6 +434,20 @@ export function createApp(root, options = {}) {
     if (!button || !root.contains(button)) return
     const action = button.dataset.action
     if (action === 'refresh') track(refresh())
+    else if (action === 'refresh-questions') track(refreshQuestions())
+    else if (action === 'questions-pane') {
+      state.questionsPane = button.dataset.pane === 'topics' ? 'topics' : 'list'
+      render()
+    } else if (action === 'questions-filter') {
+      const filter = button.dataset.filter
+      state.questionsFilter = filter === 'request' || filter === 'question' ? filter : 'all'
+      render()
+    } else if (action === 'toggle-hide-done') {
+      state.hideDone = !state.hideDone
+      render()
+    } else if (action === 'toggle-star' || action === 'toggle-done') {
+      toggleQuestionMark(button.dataset.id, action === 'toggle-star' ? 'star' : 'done')
+    } else if (action === 'copy-candidates') track(copyCandidates())
     else if (action === 'toggle-key') {
       const apiKey = root.querySelector('input[name="apiKey"]')
       const channel = root.querySelector('input[name="channel"]')
@@ -481,6 +522,69 @@ export function createApp(root, options = {}) {
     render()
   })
 
+  function toggleQuestionMark(id, field) {
+    if (!id || !state.questions) return
+    const prev = state.questions.marks?.[id] || { star: false, done: false }
+    const next = { ...prev, [field]: !prev[field] }
+    const marks = { ...state.questions.marks }
+    if (!next.star && !next.done) delete marks[id]
+    else marks[id] = next
+    state.questions = { ...state.questions, marks }
+    if (!state.demo && state.settings) storage.saveQuestions(state.settings.channelId, state.questions)
+    render()
+  }
+
+  async function refreshQuestions() {
+    if (state.demo) {
+      state.notice = '예시 댓글은 다시 받지 않아요. 실제 채널에서는 이 버튼을 누를 때만 가져옵니다.'
+      render()
+      return
+    }
+    if (!state.settings || state.questionsLoading) return
+    state.questionsLoading = true
+    state.error = null
+    state.notice = null
+    render()
+    try {
+      const snapshot = await collectQuestionComments({
+        apiKey: state.settings.apiKey,
+        channelId: state.settings.channelId,
+        knownVideos: (state.videos || []).map((video) => ({ id: video.id, title: video.title })),
+        fetchImpl,
+        now: now(),
+      })
+      state.questions = mergeQuestionCache(
+        { marks: state.questions?.marks || {} },
+        snapshot,
+      )
+      storage.saveQuestions(state.settings.channelId, state.questions)
+      const kept = presentQuestions(state.questions).items.length
+      state.notice = `댓글 스레드 ${snapshot.scanned}개를 살펴 ${kept}개의 질문·요청을 저장했어요. 이번에 약 ${snapshot.units}유닛을 썼습니다.`
+    } catch (error) {
+      state.error = error instanceof Error ? error.message : '댓글을 가져오지 못했어요.'
+    } finally {
+      state.questionsLoading = false
+      render()
+    }
+  }
+
+  async function copyCandidates() {
+    const view = presentQuestions(state.questions, { filter: 'all', hideDone: false })
+    const text = formatCandidateList(view.items, view.marks)
+    if (!text) {
+      state.notice = '쇼츠 후보를 먼저 별표해 주세요.'
+      render()
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      state.notice = '별표한 쇼츠 후보를 복사했어요. 작성자 이름은 없어요.'
+    } catch {
+      state.notice = '복사하지 못했어요. 브라우저의 복사 권한을 확인해 주세요.'
+    }
+    render()
+  }
+
   function init() {
     state.settings = storage.loadSettings()
     if (options.demo) {
@@ -496,6 +600,7 @@ export function createApp(root, options = {}) {
     }
     state.history = storage.loadHistory(state.settings.channelId)
     state.celebrated = storage.loadCelebrated(state.settings.channelId)
+    state.questions = storage.loadQuestions(state.settings.channelId)
     state.screen = screenFromHash()
     render()
     track(refresh())

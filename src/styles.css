@@ -354,7 +354,7 @@ a.video { border: 1px solid var(--line-soft); }
   transform: translateX(-50%);
   width: min(480px, 100%);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
   background: rgba(11, 43, 62, 0.94);
   border-top: 1px solid var(--line-soft);
@@ -369,10 +369,11 @@ a.video { border: 1px solid var(--line-soft); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  font-size: 11px;
+  gap: 2px;
+  font-size: 10.5px;
+  padding: 0 1px;
 }
-.nav button svg { width: 22px; height: 22px; }
+.nav button svg { width: 20px; height: 20px; }
 .nav button.active { color: var(--gold); }
 
 .celebrate {
@@ -414,6 +415,34 @@ a.video { border: 1px solid var(--line-soft); }
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
+
+.q-card {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+}
+.q-card.is-done { opacity: 0.55; }
+.q-text { margin: 0; line-height: 1.5; letter-spacing: -0.02em; }
+.q-meta { margin: 8px 0 0; color: var(--silver); font-size: 12.5px; line-height: 1.45; }
+.q-meta a, .q-meta .text-btn { color: var(--gold); font-weight: 700; }
+.q-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.q-actions .btn { flex: 1; min-width: 132px; }
+.seg { display: flex; gap: 8px; }
+.seg-btn {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--silver);
+}
+.seg-btn.active { color: #0b2b3e; background: var(--gold); border-color: transparent; font-weight: 760; }
+.badge.wait { color: var(--gold); border-color: rgba(230, 194, 122, 0.45); }
+.badge.done { color: var(--mint); }
+.badge.request { color: var(--gold); border-color: rgba(230, 194, 122, 0.45); }
+.topic h3 { margin: 4px 0; font-size: 15px; }
+.topic { display: flex; flex-direction: column; gap: 10px; }
 
 .sr {
   position: absolute;

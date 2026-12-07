@@ -12,6 +12,7 @@ import {
   formatViewsPerDay,
 } from '../lib/format.js'
 import { safeImageUrl, youtubeWatchUrl } from '../lib/parse.js'
+import { commentWatchUrl, presentQuestions, quotaExplanation } from '../lib/questions.js'
 import { buildViewModel } from './model.js'
 
 const GUIDE = `
@@ -66,6 +67,7 @@ function body(vm, asset) {
   if (!vm.connected || vm.screen === 'setup') return setup(vm)
   if (vm.screen === 'videos') return videosScreen(vm)
   if (vm.screen === 'history') return historyScreen(vm)
+  if (vm.screen === 'questions') return questionsScreen(vm)
   if (vm.screen === 'settings') return settingsScreen(vm, asset)
   return dashboard(vm)
 }
@@ -383,6 +385,86 @@ function dangerBox(vm) {
   return ''
 }
 
+function questionsScreen(vm) {
+  const view = presentQuestions(vm.questions, { filter: vm.questionsFilter, hideDone: vm.hideDone })
+  const pane = vm.questionsPane === 'topics' ? 'topics' : 'list'
+  const fetched = vm.questions?.fetchedAt ? `마지막 수집 ${formatSeoulTime(vm.questions.fetchedAt)}` : '아직 이 기기에 모은 댓글이 없어요.'
+  const spent =
+    vm.questions && vm.questions.mode !== 'demo' && vm.questions.fetchedAt
+      ? `지난번 약 ${vm.questions.units || 0}유닛을 썼습니다.`
+      : ''
+  const filterButton = (id, label) =>
+    `<button type="button" class="seg-btn ${vm.questionsFilter === id ? 'active' : ''}" data-action="questions-filter" data-filter="${id}" aria-pressed="${vm.questionsFilter === id}">${label}</button>`
+  const list =
+    view.items.length === 0
+      ? '<p class="empty">보여줄 질문이나 다음 영상 요청이 없어요. 댓글을 받으면 물음표, 왜, 어떻게, 궁금, 만들어 주세요 같은 말을 골라 둡니다.</p>'
+      : view.items.map((item) => questionCard(item, view.marks)).join('')
+  const topics =
+    view.topics.length === 0
+      ? '<p class="empty">같은 소재가 아직 모이지 않았어요. 처리하지 않은 댓글이 몇 개 모이면 다음 쇼츠 후보로 묶입니다.</p>'
+      : view.topics
+          .map((topic) => {
+            const cards = view.items
+              .filter((item) => topic.ids.includes(item.id))
+              .map((item) => questionCard(item, view.marks))
+              .join('')
+            return `<section class="topic">
+              <h3>${esc(topic.topic)}</h3>
+              <p class="fine">댓글 ${topic.count}개 · 좋아요 합 ${formatCount(topic.likes)} · 점수 ${formatCount(topic.score)}</p>
+              ${cards}
+            </section>`
+          })
+          .join('')
+  return `<section class="stack" data-testid="questions">
+    <h2>질문</h2>
+    <p class="fine">저장된 채널과 API 키로, 이 기기의 브라우저가 유튜브 댓글을 직접 받습니다. 작성자 이름은 저장하지 않아요.</p>
+    ${vm.demo ? '<p class="fine">아래 댓글은 예시입니다. 실제 시청자가 쓴 글이 아니에요.</p>' : ''}
+    <p class="fine">${esc(quotaExplanation())}</p>
+    <p class="fine">${esc(fetched)}${spent ? ` ${esc(spent)}` : ''}</p>
+    <button type="button" class="btn" data-action="refresh-questions" ${vm.questionsLoading ? 'disabled' : ''}>${vm.questionsLoading ? '댓글을 받는 중…' : '댓글 다시 받기'}</button>
+    <div class="seg" role="tablist" aria-label="질문 보기">
+      <button type="button" class="seg-btn ${pane === 'list' ? 'active' : ''}" data-action="questions-pane" data-pane="list" aria-pressed="${pane === 'list'}">질문 목록</button>
+      <button type="button" class="seg-btn ${pane === 'topics' ? 'active' : ''}" data-action="questions-pane" data-pane="topics" aria-pressed="${pane === 'topics'}">다음 쇼츠 후보</button>
+    </div>
+    <div class="seg">
+      ${filterButton('all', '전체')}
+      ${filterButton('question', '질문')}
+      ${filterButton('request', '다음 영상 요청')}
+    </div>
+    <div class="row-actions">
+      <button type="button" class="btn secondary" data-action="toggle-hide-done" aria-pressed="${vm.hideDone ? 'true' : 'false'}">${vm.hideDone ? '처리한 댓글 보기' : '처리한 댓글 숨기기'}</button>
+      <button type="button" class="btn secondary" data-action="copy-candidates">쇼츠 후보 복사</button>
+    </div>
+    <p class="fine">별표한 댓글만 글 목록으로 복사됩니다. 기록 내보내기에도 이 표시와 댓글 내용이 들어가고, API 키와 작성자 이름은 빠집니다.</p>
+    ${pane === 'topics' ? topics : list}
+  </section>`
+}
+
+function questionCard(item, marks) {
+  const mark = marks[item.id] || {}
+  const href = commentWatchUrl(item)
+  const badges = [
+    item.answered ? '<span class="badge done">답변함</span>' : '<span class="badge wait">미답변</span>',
+    item.request ? '<span class="badge request">다음 영상 요청</span>' : '<span class="badge">질문</span>',
+    mark.star ? '<span class="badge top">쇼츠 후보</span>' : '',
+    mark.done ? '<span class="badge long">처리함</span>' : '',
+  ].join('')
+  const title = item.videoTitle || (item.videoId ? '영상' : '채널 댓글')
+  const link = href
+    ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`
+    : `<button type="button" class="text-btn" data-action="video-demo">${esc(title)}</button>`
+  const when = formatPublished(item.publishedAt) || '날짜 없음'
+  return `<article class="q-card ${mark.done ? 'is-done' : ''}">
+    <div class="badges">${badges}</div>
+    <p class="q-text">${esc(item.text)}</p>
+    <p class="q-meta">${link}<span> · ${esc(when)} · 좋아요 ${formatCount(item.likeCount)}</span></p>
+    <div class="q-actions">
+      <button type="button" class="btn ${mark.star ? '' : 'secondary'}" data-action="toggle-star" data-id="${esc(item.id)}" aria-pressed="${mark.star ? 'true' : 'false'}">⭐ 쇼츠 후보</button>
+      <button type="button" class="btn ${mark.done ? '' : 'ghost'}" data-action="toggle-done" data-id="${esc(item.id)}" aria-pressed="${mark.done ? 'true' : 'false'}">✅ 처리함</button>
+    </div>
+  </article>`
+}
+
 function nav(vm) {
   const item = (id, label, icon) =>
     `<button type="button" data-nav="${id}" class="${vm.screen === id ? 'active' : ''}" ${vm.screen === id ? 'aria-current="page"' : ''}>${icon}<span>${label}</span></button>`
@@ -391,6 +473,7 @@ function nav(vm) {
     ${item('videos', '영상', iconPlay())}
     ${item('history', '기록', iconChart())}
     ${item('settings', '설정', iconGear())}
+    ${item('questions', '질문', iconQuestion())}
   </nav>`
 }
 
@@ -427,4 +510,7 @@ function iconChart() {
 }
 function iconGear() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="7" r="2.1" fill="currentColor"/><circle cx="15" cy="12" r="2.1" fill="currentColor"/><circle cx="11" cy="17" r="2.1" fill="currentColor"/></svg>'
+}
+function iconQuestion() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.2 4.2 19.4l4.1-1.5A7.2 7.2 0 1 0 6 16.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9.4 9.8a2.4 2.4 0 1 1 3.1 2.3c-.7.3-1.2.9-1.2 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="11.3" cy="15.7" r="0.8" fill="currentColor"/></svg>'
 }

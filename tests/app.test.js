@@ -256,10 +256,138 @@ describe('앱 흐름', () => {
     expect(root.querySelector('[data-action="export"]').disabled).toBe(true)
     expect(root.textContent).toContain('예시 데이터는 내보내거나 가져올 수 없어요.')
 
+    root.querySelector('[data-nav="questions"]').click()
+    expect(root.querySelector('[data-nav="questions"]').textContent).toContain('질문')
+    expect(root.textContent).toContain('아래 댓글은 예시입니다')
+    expect(root.textContent).toContain('예시 댓글')
+    expect(root.textContent).toContain('미답변')
+    expect(root.textContent).toContain('⭐ 쇼츠 후보')
+    expect(root.textContent).toContain('✅ 처리함')
+    expect(root.textContent).toContain('10,000')
+    expect(fetchImpl).not.toHaveBeenCalled()
+    root.querySelector('[data-action="refresh-questions"]').click()
+    expect(root.textContent).toContain('예시 댓글은 다시 받지 않아요')
+    expect(fetchImpl).not.toHaveBeenCalled()
+
     root.querySelector('[data-nav="settings"]').click()
     root.querySelector('[data-action="exit-demo"]').click()
     await app.whenIdle()
     expect(root.textContent).toContain('API 키 받는 방법')
     expect(root.textContent).not.toContain('742')
+  })
+
+  it('질문 탭은 버튼을 누를 때만 댓글을 받고 작성자 이름은 저장하지 않는다', async () => {
+    const storage = createStorage(memoryLocalStorage())
+    storage.saveSettings({
+      apiKey: KEY,
+      channelId: ID,
+      channelTitle: '모세수학',
+      uploadsPlaylistId: 'UU1234567890123456789012',
+      channelQuery: '@examplehandle',
+    })
+    const fetchImpl = vi.fn(async (input) => {
+      const url = String(input)
+      if (url.includes('commentThreads')) {
+        return json({
+          items: [
+            {
+              snippet: {
+                videoId: 'abcdefghijk',
+                topLevelComment: {
+                  id: 'Ugcomment1',
+                  snippet: {
+                    textOriginal: '인수분해가 왜 이해가 안 돼요? 2:15',
+                    authorDisplayName: '홍길동',
+                    authorChannelId: { value: 'UCviewer00000000000000001' },
+                    likeCount: 4,
+                    publishedAt: '2026-12-06T01:00:00.000Z',
+                    videoId: 'abcdefghijk',
+                  },
+                },
+              },
+              replies: { comments: [] },
+            },
+            {
+              snippet: {
+                videoId: 'abcdefghijk',
+                topLevelComment: {
+                  id: 'Ugcomment2',
+                  snippet: {
+                    textOriginal: '잘 보고 갑니다',
+                    authorDisplayName: '김시청',
+                    authorChannelId: { value: 'UCviewer00000000000000002' },
+                    likeCount: 1,
+                    publishedAt: '2026-12-06T02:00:00.000Z',
+                    videoId: 'abcdefghijk',
+                  },
+                },
+              },
+            },
+          ],
+        })
+      }
+      return mockFetch(320)(input)
+    })
+    const { root, app } = boot(fetchImpl, storage)
+    await app.whenIdle()
+    expect(fetchImpl.mock.calls.some((call) => String(call[0]).includes('commentThreads'))).toBe(false)
+
+    root.querySelector('[data-nav="questions"]').click()
+    expect(root.textContent).toContain('아직 이 기기에 모은 댓글이 없어요')
+    expect(fetchImpl.mock.calls.some((call) => String(call[0]).includes('commentThreads'))).toBe(false)
+
+    root.querySelector('[data-action="refresh"]').click()
+    await app.whenIdle()
+    expect(fetchImpl.mock.calls.some((call) => String(call[0]).includes('commentThreads'))).toBe(false)
+
+    root.querySelector('[data-action="refresh-questions"]').click()
+    await app.whenIdle()
+    expect(root.textContent).toContain('인수분해가 왜')
+    expect(root.textContent).toContain('미답변')
+    expect(root.textContent).toContain('이번에 약 1유닛')
+    expect(root.textContent).not.toContain('홍길동')
+    expect(root.textContent).not.toContain('김시청')
+    expect(root.textContent).not.toContain('잘 보고 갑니다')
+    expect(root.innerHTML).not.toContain(KEY)
+    const link = root.querySelector('.q-meta a')
+    expect(link.getAttribute('href')).toContain('watch?v=abcdefghijk')
+    expect(link.getAttribute('href')).toContain('lc=Ugcomment1')
+    expect(link.getAttribute('href')).toContain('t=135s')
+    expect(JSON.stringify(storage.loadQuestions(ID))).not.toContain('홍길동')
+    expect(storage.loadQuestions(ID).units).toBe(1)
+
+    root.querySelector('[data-action="toggle-star"]').click()
+    root.querySelector('[data-action="questions-pane"][data-pane="topics"]').click()
+    expect(root.textContent).toContain('인수분해')
+    expect(root.textContent).toContain('점수')
+    root.querySelector('[data-action="toggle-done"]').click()
+    expect(storage.loadQuestions(ID).marks.Ugcomment1).toEqual({ star: true, done: true })
+    const clips = []
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(async (text) => {
+      clips.push(text)
+    })
+    root.querySelector('[data-action="copy-candidates"]').click()
+    await app.whenIdle()
+    expect(clips[0]).toContain('인수분해가 왜')
+    expect(clips[0]).not.toContain('홍길동')
+    expect(clips[0]).not.toContain(KEY)
+
+    root.querySelector('[data-nav="history"]').click()
+    const blobs = []
+    const original = URL.createObjectURL
+    URL.createObjectURL = (blob) => {
+      blobs.push(blob)
+      return 'blob:questions'
+    }
+    root.querySelector('[data-action="export"]').click()
+    const exported = JSON.parse(await blobs[0].text())
+    expect(exported.questions.items[0].text).toContain('인수분해')
+    expect(exported.questions.marks.Ugcomment1.star).toBe(true)
+    expect(JSON.stringify(exported)).not.toContain(KEY)
+    expect(JSON.stringify(exported)).not.toContain('홍길동')
+    URL.createObjectURL = original
+
+    root.querySelector('[data-nav="questions"]').click()
+    expect(root.querySelector('[data-nav="questions"][aria-current="page"]')).not.toBeNull()
   })
 })

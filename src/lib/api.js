@@ -168,6 +168,26 @@ export async function fetchChannelBundle(settings, fetchImpl, now) {
   }
 }
 
+export async function fetchCommentThreadsPage(apiKey, { channelId, videoId, pageToken } = {}, fetchImpl = fetch) {
+  const params = {
+    part: 'snippet,replies',
+    order: 'time',
+    maxResults: '100',
+    textFormat: 'plainText',
+    key: apiKey,
+  }
+  if (pageToken) params.pageToken = pageToken
+  if (videoId) params.videoId = videoId
+  else params.allThreadsRelatedToChannelId = channelId
+  return yt('commentThreads', params, fetchImpl)
+}
+
+export async function fetchVideoTitles(apiKey, ids, fetchImpl = fetch) {
+  if (!ids?.length) return []
+  const data = await yt('videos', { part: 'snippet', id: ids.join(','), key: apiKey }, fetchImpl)
+  return data.items || []
+}
+
 export async function loadRemoteHistory(fetchImpl, url) {
   try {
     const response = await fetchImpl(url, { cache: 'no-store' })

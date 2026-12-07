@@ -1,4 +1,5 @@
 import { addDays, daysBetween } from './format.js'
+import { hasQuestionPayload } from './questions.js'
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -111,14 +112,16 @@ export function estimateGoal(history, currentSubs, today, goal = 1000) {
   }
 }
 
-export function buildExport(settings, history, now) {
-  return {
+export function buildExport(settings, history, now, questions = null) {
+  const payload = {
     version: 1,
     exportedAt: now.toISOString(),
     channelId: settings?.channelId || null,
     channelTitle: settings?.channelTitle || null,
     snapshots: normalizeSnapshots(history),
   }
+  if (questions) payload.questions = questions
+  return payload
 }
 
 export function parseImport(data, localChannelId) {
@@ -130,7 +133,7 @@ export function parseImport(data, localChannelId) {
     throw new Error('다른 채널의 기록이에요. 가져오지 않았어요.')
   }
   const snapshots = normalizeSnapshots(data.snapshots || data.history)
-  if (!snapshots.length) throw new Error('가져올 기록이 없어요.')
   if (snapshots.length > 5000) throw new Error('기록이 너무 길어 가져오지 않았어요.')
+  if (!snapshots.length && !hasQuestionPayload(data)) throw new Error('가져올 기록이 없어요.')
   return snapshots
 }

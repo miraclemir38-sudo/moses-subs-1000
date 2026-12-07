@@ -14,7 +14,7 @@ function staticSiteExtras() {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0]
-        if (path === '/data/history.json') {
+        if (path?.endsWith('/data/history.json')) {
           sendHistory(res)
           return
         }
@@ -31,8 +31,10 @@ function staticSiteExtras() {
   }
 }
 
+export const pagesBase = '/moses-subs-1000/'
+
 export default defineConfig({
-  base: './',
+  base: pagesBase,
   plugins: [staticSiteExtras()],
   test: {
     environment: 'happy-dom',

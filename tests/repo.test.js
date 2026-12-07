@@ -46,6 +46,8 @@ describe('저장소', () => {
     const manifest = JSON.parse(readFileSync(join(root, 'public/manifest.webmanifest'), 'utf8'))
     expect(manifest.name).toBe('구독자 1,000명 계기판')
     expect(manifest.display).toBe('standalone')
+    expect(manifest.scope).toBe('/moses-subs-1000/')
+    expect(manifest.start_url).toBe('/moses-subs-1000/')
     const html = readFileSync(join(root, 'index.html'), 'utf8')
     expect(html).toContain('lang="ko"')
     expect(html).toContain('manifest.webmanifest')

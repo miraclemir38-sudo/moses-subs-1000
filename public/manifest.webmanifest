@@ -2,27 +2,27 @@
   "name": "구독자 1,000명 계기판",
   "short_name": "1000명 계기판",
   "description": "모세수학 유튜브 구독자 1,000명까지 남은 수를 보는 계기판",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/moses-subs-1000/",
+  "scope": "/moses-subs-1000/",
   "display": "standalone",
   "background_color": "#0B2B3E",
   "theme_color": "#0B2B3E",
   "lang": "ko",
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "/moses-subs-1000/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "/moses-subs-1000/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-maskable-512.png",
+      "src": "/moses-subs-1000/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

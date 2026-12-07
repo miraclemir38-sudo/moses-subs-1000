@@ -1,4 +1,4 @@
-const CACHE = 'subs1000-v1'
+const CACHE = 'subs1000-v2'
 const PRECACHE = __PRECACHE__
 
 self.addEventListener('install', (event) => {
@@ -42,7 +42,11 @@ async function networkFirst(request) {
     const cached = await caches.match(request)
     if (cached) return cached
     if (request.mode === 'navigate') {
-      return (await caches.match('./index.html')) || (await caches.match('./')) || Response.error()
+      return (
+        (await caches.match('/moses-subs-1000/index.html')) ||
+        (await caches.match('/moses-subs-1000/')) ||
+        Response.error()
+      )
     }
     return Response.error()
   }

@@ -26,7 +26,7 @@ npm install
 npm run dev
 ```
 
-브라우저에서 `http://127.0.0.1:5173` 을 엽니다.
+브라우저에서 `http://127.0.0.1:5173/moses-subs-1000/` 을 엽니다. 주소 끝의 `/moses-subs-1000/` 은 GitHub Pages 경로와 같습니다.
 
 ```bash
 npm test
@@ -34,7 +34,7 @@ npm run build
 npm run preview
 ```
 
-`npm run build`는 `dist/`에 정적 파일을 만듭니다. 이 폴더를 GitHub Pages, Vercel, Netlify 어디에 올려도 됩니다. 따로 서버 프로그램은 없습니다.
+`npm run build`는 `dist/`에 정적 파일을 만듭니다. 이 빌드는 `https://miraclemir38-sudo.github.io/moses-subs-1000/` 경로에 맞춰져 있습니다. 미리보기는 `npm run preview` 다음 `http://127.0.0.1:4173/moses-subs-1000/` 입니다.
 
 화면의 **예시 데이터로 둘러보기**는 연습용입니다. 노란 배너에 **예시 데이터**라고 적혀 있고, 저장되거나 유튜브로 전송되지 않습니다. 주소 뒤에 `?demo=1`을 붙여도 같은 화면이 나옵니다.
 
@@ -106,22 +106,18 @@ npm run preview
 
 ## GitHub Pages로 무료 호스팅
 
-이 저장소는 코드를 담는 곳이고, 공개 웹 주소는 GitHub에서 만듭니다. `miraclemir38-sudo` 계정으로 같은 내용을 올리면 됩니다.
+공개 주소는 https://miraclemir38-sudo.github.io/moses-subs-1000/ 입니다. 코드는 https://github.com/miraclemir38-sudo/moses-subs-1000 에 있습니다. 공개 저장소에도 API 키는 넣지 마세요. 키는 폰과, 선택 기능인 Actions 시크릿에만 있습니다.
 
-1. GitHub에서 새 **공개** 저장소를 만듭니다. 비공개 저장소의 Pages는 무료 계정에서 막힐 수 있습니다. 공개 저장소에도 API 키는 넣지 마세요. 키는 폰과, 선택 기능인 Actions 시크릿에만 있습니다.
-2. 이 저장소의 `main`을 그 GitHub 저장소로 보냅니다.
+Pages를 켜는 클릭:
 
-```bash
-git remote add github https://github.com/miraclemir38-sudo/저장소이름.git
-git push github main
-```
-
-3. GitHub 저장소 **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 바꿉니다.
-4. `main`에 푸시되면 `.github/workflows/pages.yml`이 `npm run build` 결과만 배포합니다.
-5. 배포가 끝나면 Settings → Pages에 주소가 나옵니다. 보통 `https://miraclemir38-sudo.github.io/저장소이름/` 입니다.
+1. 저장소에서 **Settings**를 엽니다.
+2. 왼쪽 메뉴에서 **Pages**를 누릅니다.
+3. **Build and deployment**의 **Source**를 **GitHub Actions**로 바꿉니다.
+4. 위쪽 **Actions** 탭에서 **GitHub Pages** 워크플로가 성공했는지 봅니다. 실패했다면 그 실행의 **Re-run jobs**를 누릅니다.
+5. 다시 **Settings → Pages**로 오면 주소 `https://miraclemir38-sudo.github.io/moses-subs-1000/` 가 보입니다.
 6. 그 주소를 폰으로 열고, 위에서처럼 홈 화면에 추가합니다.
 
-정적 파일이라 Vercel이나 Netlify에 `dist`를 올려도 됩니다. 빌드 명령은 `npm run build`, 출력 폴더는 `dist`입니다.
+`main`에 푸시되면 `.github/workflows/pages.yml`이 사이트를 배포합니다. 빌드는 `/moses-subs-1000/` 경로에 맞춰져 있습니다.
 
 ## 선택: 매일 자동 기록
 

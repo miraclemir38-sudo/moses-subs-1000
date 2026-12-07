@@ -53,8 +53,10 @@ export function createApp(root, options = {}) {
   }
 
   function historyUrl() {
-    const base = options.historyUrl || './data/history.json'
-    const url = new URL(base, document.baseURI)
+    const root = options.historyUrl
+      ? options.historyUrl
+      : new URL('data/history.json', options.baseHref || document.baseURI).href
+    const url = new URL(root, document.baseURI)
     url.searchParams.set('d', seoulDate(now()))
     return url.href
   }

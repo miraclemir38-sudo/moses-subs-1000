@@ -14,10 +14,11 @@ function walk(dir, found = []) {
   return found
 }
 
+const pagesBase = '/moses-subs-1000/'
 const files = walk(dist)
   .filter((name) => name !== 'sw.js' && !name.endsWith('history.json') && !name.split('/').some((part) => part.startsWith('.')))
-  .map((name) => `./${name}`)
-const precache = JSON.stringify([...new Set(['./', './index.html', ...files])])
+  .map((name) => `${pagesBase}${name}`)
+const precache = JSON.stringify([...new Set([pagesBase, `${pagesBase}index.html`, ...files])])
 const source = readFileSync(swPath, 'utf8')
 if (!source.includes('__PRECACHE__')) {
   console.error('서비스 워커에 __PRECACHE__ 자리가 없습니다.')

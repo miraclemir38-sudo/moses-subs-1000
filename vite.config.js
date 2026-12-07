@@ -1,0 +1,41 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { defineConfig } from 'vite'
+
+function staticSiteExtras() {
+  const historyPath = resolve('data/history.json')
+  const sendHistory = (res) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Cache-Control', 'no-store')
+    res.end(readFileSync(historyPath))
+  }
+  return {
+    name: 'static-site-extras',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split('?')[0]
+        if (path === '/data/history.json') {
+          sendHistory(res)
+          return
+        }
+        next()
+      })
+    },
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'data/history.json',
+        source: readFileSync(historyPath),
+      })
+    },
+  }
+}
+
+export default defineConfig({
+  base: './',
+  plugins: [staticSiteExtras()],
+  test: {
+    environment: 'happy-dom',
+    include: ['tests/**/*.test.js'],
+  },
+})

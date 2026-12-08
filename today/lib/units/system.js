@@ -2,6 +2,20 @@ import { int, pick } from '../rng.js'
 import { formatPoly, pairAnswer } from '../math.js'
 import { finish } from '../problem.js'
 
+function speakSide(coef, name) {
+  if (coef === 1) return name
+  if (coef === -1) return `마이너스 ${name}`
+  if (coef < 0) return `마이너스 ${Math.abs(coef)}${name}`
+  return `${coef}${name}`
+}
+
+function speakEquation(a, b, r) {
+  const right = r < 0 ? `마이너스 ${Math.abs(r)}` : String(r)
+  const yName = Math.abs(b) === 1 ? '와이' : `${Math.abs(b)}와이`
+  const yPart = b < 0 ? `빼기 ${yName}` : `더하기 ${yName}`
+  return `${speakSide(a, '엑스')} ${yPart}가 ${right}`
+}
+
 function coef(rng, level) {
   const span = level === 'high' ? 6 : 3
   let value = 0
@@ -53,10 +67,10 @@ export function elimination(rng, level, ctx) {
       ...(level === 'high' ? [{ text: '계수가 1이 아니면, 없앨 문자의 계수를 같게 만든 뒤 더하거나 뺀다.' }] : []),
     ],
     speech: [
-      '연립방정식은 한 문자를 먼저 없애면 쉬워.',
-      `두 식은 ${line1}, ${line2} 야.`,
-      `해는 엑스 ${x}, 와이 ${y}야.`,
-      level === 'high' ? '계수를 맞춘 다음 더하거나 빼. 구한 뒤 원래 식에 넣어 확인해.' : '더한 값과 뺀 값으로 나누면 각각 나와.',
+      '연립방정식은 한 문자를 먼저 없애면 쉬워져.',
+      `한 식은 ${speakEquation(a, b, r1)}이고, 다른 식은 ${speakEquation(c, d, r2)}야.`,
+      `해는 엑스가 ${x < 0 ? `마이너스 ${Math.abs(x)}` : x}이고, 와이가 ${y < 0 ? `마이너스 ${Math.abs(y)}` : y}야.`,
+      level === 'high' ? '계수를 맞춘 다음 더하거나 빼고, 구한 값을 원래 식에 넣어 확인해.' : '두 식을 더하고 빼면 엑스와 와이가 각각 나와.',
     ],
     hook: '두 식을 더하면 한 글자가 사라질까.',
     visual: `${line1} / ${line2}`,
@@ -96,10 +110,10 @@ export function substitution(rng, level, ctx) {
       ...(level === 'high' ? [{ text: '대입 뒤에도 괄호를 분배하고 동류항을 모아야 한다.' }] : []),
     ],
     speech: [
-      '와이가 엑스로 풀려 있으면 그대로 넣어.',
-      `와이는 ${yText} 이고, 둘째 식은 ${second} 야.`,
-      `엑스는 ${x}, 와이는 ${y}야.`,
-      level === 'high' ? '넣은 다음 괄호를 풀고 엑스를 한쪽으로 모아.' : '대입하면 미지수가 하나 남아.',
+      '와이가 엑스로 풀려 있으면 그 식을 그대로 넣으면 돼.',
+      `와이는 ${speakSide(p, '엑스')}${q === 0 ? '' : q > 0 ? ` 더하기 ${q}` : ` 빼기 ${Math.abs(q)}`}이고, 둘째 식은 ${speakEquation(a, b, r)}이야.`,
+      `그러면 엑스는 ${x < 0 ? `마이너스 ${Math.abs(x)}` : x}이고, 와이는 ${y < 0 ? `마이너스 ${Math.abs(y)}` : y}야.`,
+      level === 'high' ? '넣은 다음 괄호를 풀고, 엑스항을 한쪽으로 모아.' : '대입하면 미지수가 하나 남아서 바로 풀려.',
     ],
     hook: '한 식이 이미 풀려 있으면 넣으면 된다.',
     visual: `y=${yText}, ${second}`,
@@ -130,10 +144,10 @@ export function sumDiff(rng, level, ctx) {
       ...(level === 'high' ? [{ text: '합과 차가 모두 짝수이거나 모두 홀수일 때만 두 수가 정수이다.' }] : []),
     ],
     speech: [
-      `두 수의 합이 ${sum}이고 차가 ${diff}야.`,
+      `두 수의 합은 ${sum}이고, 차는 ${diff}야.`,
       '큰 수는 합과 차를 더해서 2로 나누면 나와.',
       `${sum} 더하기 ${diff}는 ${sum + diff}이고, 반으로 나누면 ${big}이야.`,
-      level === 'high' ? '작은 수는 합에서 차를 빼서 2로 나눠. 둘을 더하면 합이 맞는지 확인해.' : '합과 차만 있으면 큰 수와 작은 수가 바로 나와.',
+      level === 'high' ? '작은 수는 합에서 차를 빼서 2로 나누고, 둘을 더해 합이 맞는지 확인해.' : '합과 차만 있으면 큰 수와 작은 수가 바로 나와.',
     ],
     hook: '합과 차만 알아도 큰 수를 구할 수 있다.',
     visual: `합 ${sum}, 차 ${diff}`,

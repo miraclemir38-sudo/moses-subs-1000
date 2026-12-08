@@ -73,7 +73,7 @@ Fish TTS에 넣기 전에 문장을 바꿉니다. `rules` 배열은 위에서 �
 
 - `literal`: 글자를 그대로 바꿉니다. `직각이등변삼각형` → `직각 이등변삼각형`, `면?` → `면.`
 - `regex`: 정규식. `pattern`, `flags`, `replacement`.
-- `unit-cm`: `units.cm`의 말과 접미사. 숫자는 `6센치미터니까`처럼 붙고, `센치미터이니까`는 만들지 않습니다.
+- `unit-cm`: 길이 단위를 `units.cm.spoken`으로 맞춥니다. `replaceTail`이 단위 바로 뒤에 있을 때만 `tail`로 바꿉니다. `6센티미터이니까`는 `6센치미터니까`가 되고, `6센치미터야`에는 니까를 붙이지 않습니다.
 - `ratio-colon`: 콜론을 `ratio.joiner`(대)로 바꿉니다. `2:3` → `2대3`, `x:15` → `엑스대십오`, `3의제곱:5의제곱`.
 - `native-times`: `4배`를 `times.native`의 `네`와 `suffix`로 `네 배`.
 - `coef-letter`, `attach-dim`: 계수와 문자, 가로·세로와 숫자를 붙입니다.

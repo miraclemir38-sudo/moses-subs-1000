@@ -50,7 +50,7 @@ function speakExpr(expr, rules) {
 export function expandMarkers(text, rules) {
   return String(text).replace(/\[\[([a-zA-Z]+)(?::([^\]]*))?\]\]/g, (_, name, arg) => {
     if (name === 'cm') {
-      return `${arg}${rules.units.cm.spoken}${rules.units.cm.suffix}`
+      return `${arg}${rules.units.cm.spoken}`
     }
     if (name === 'ratio') {
       const [left, right] = arg.split(':')
@@ -90,10 +90,21 @@ function applyRule(text, rule, rules) {
   if (rule.type === 'literal') return text.split(rule.from).join(rule.to)
   if (rule.type === 'regex') return text.replace(new RegExp(rule.pattern, rule.flags || 'g'), rule.replacement)
   if (rule.type === 'unit-cm') {
-    const aliases = rules.units.cm.aliases.join('|')
-    const suffix = rules.units.cm.suffix
-    const pattern = new RegExp(`(\\d+)\\s*(?:${aliases})(?:이)?(?:${suffix})?`, 'g')
-    return text.replace(pattern, `$1${rules.units.cm.spoken}${suffix}`)
+    const unit = rules.units.cm
+    const spoken = unit.spoken
+    const aliases = unit.aliases.join('|')
+    let out = text
+    if (unit.replaceTail) {
+      out = out.replace(
+        new RegExp(`(\\d+)\\s*(?:${aliases})${unit.replaceTail}`, 'g'),
+        `$1${spoken}${unit.tail ?? ''}`,
+      )
+    }
+    const spelling = unit.aliases.filter((alias) => alias !== spoken)
+    if (spelling.length) {
+      out = out.replace(new RegExp(`(\\d+)\\s*(?:${spelling.join('|')})`, 'g'), `$1${spoken}`)
+    }
+    return out
   }
   if (rule.type === 'ratio-colon') {
     return text.replace(

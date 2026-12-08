@@ -40,7 +40,10 @@ describe('TTS 규칙', () => {
   })
 
   it('표식도 같은 설정으로 읽는다', () => {
-    expect(applyTts('[[cm:6]]', rules)).toBe('6센치미터니까')
+    expect(applyTts('[[cm:6]]', rules)).toBe('6센치미터')
+    expect(applyTts('반지름이 6센티미터이니까 넓이를 구해.', rules)).toBe('반지름이 6센치미터니까 넓이를 구해.')
+    expect(applyTts('두 변이 8센치미터와 15센치미터야.', rules)).toBe('두 변이 8센치미터와 15센치미터야.')
+    expect(applyTts('6cm야.', rules)).toBe('6센치미터야.')
     expect(applyTts('[[ratio:2:3]]', rules)).toBe('2대3')
     expect(applyTts('[[ratio:x:15]]', rules)).toBe('엑스대십오')
     expect(applyTts('[[ratio:3^2:5^2]]', rules)).toBe('3의제곱대5의제곱')

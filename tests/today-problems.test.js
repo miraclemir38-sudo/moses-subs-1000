@@ -38,10 +38,16 @@ function check(problem) {
     expect(new Set(values).size).toBe(4)
     expect(values).toContain(problem.answer.replace(/\s+/g, ''))
   }
-  const spoken = problem.speech.map((line) => applyTts(line, rules)).join('\n')
+  const spokenLines = problem.speech.map((line) => applyTts(line, rules))
+  const spoken = spokenLines.join('\n')
   expect(spoken).not.toContain('센치미터이니까')
   expect(spoken).not.toContain('센티미터이니까')
   expect(spoken).not.toContain('면?')
+  for (const line of spokenLines) {
+    expect(line).not.toMatch(/니까\s*그리고/)
+    expect(line).not.toMatch(/니까[\s\S]*니까/)
+    expect(line.trim()).toMatch(/[.?]$/)
+  }
   const captions = buildCaptions(problem, academy)
   expect(captions.youtube).not.toMatch(/학원|청주|상담|https?:\/\/|당근|네이버/)
   expect(captions.youtube).toContain(academy.channelName)

@@ -1,0 +1,106 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { allTypes } from '../today/lib/catalog.js'
+import { dailyProblem } from '../today/lib/daily.js'
+import { rngFrom } from '../today/lib/rng.js'
+import { applyTts } from '../today/lib/tts.js'
+import { buildCaptions, buildShorts } from '../today/lib/publish.js'
+import { gcd } from '../today/lib/math.js'
+import { assertRelations, evalMath, expectedAnswer } from './today-oracle.js'
+
+const rules = JSON.parse(readFileSync('today/config/tts_rules.json', 'utf8'))
+const academy = JSON.parse(readFileSync('today/config/academy.json', 'utf8'))
+const levels = ['low', 'mid', 'high']
+const stepOf = { low: 1, mid: 2, high: 3 }
+
+function check(problem) {
+  assertRelations(problem)
+  const expected = expectedAnswer(problem)
+  expect(problem.answer).toBe(expected)
+  expect(problem.explanationFinal).toBe(expected)
+  expect(problem.explanation.at(-1).text).toContain(expected)
+  expect(problem.params.steps).toBe(stepOf[problem.level])
+  expect(problem.speech.length).toBeGreaterThanOrEqual(3)
+  for (const step of problem.work) {
+    const value = evalMath(step.expr)
+    if (typeof step.result === 'number') expect(value).toBeCloseTo(step.result, 8)
+    else expect(value).toBe(step.result)
+  }
+  if (problem.answer.includes('/')) {
+    const [n, d] = problem.answer.split('/').map(Number)
+    expect(gcd(Math.abs(n), d)).toBe(1)
+    expect(d).toBeGreaterThan(1)
+    expect(d).toBeLessThanOrEqual(100)
+  }
+  if (problem.mode === 'choice') {
+    expect(problem.choices).toHaveLength(4)
+    const values = problem.choices.map((choice) => choice.value.replace(/\s+/g, ''))
+    expect(new Set(values).size).toBe(4)
+    expect(values).toContain(problem.answer.replace(/\s+/g, ''))
+  }
+  const spoken = problem.speech.map((line) => applyTts(line, rules)).join('\n')
+  expect(spoken).not.toContain('센치미터이니까')
+  expect(spoken).not.toContain('센티미터이니까')
+  expect(spoken).not.toContain('면?')
+  const captions = buildCaptions(problem, academy)
+  expect(captions.youtube).not.toMatch(/학원|청주|상담|https?:\/\/|당근|네이버/)
+  expect(captions.youtube).toContain(academy.channelName)
+  expect(captions.place).toContain(academy.placeLine)
+  const shorts = buildShorts(problem, rules)
+  expect(shorts.seconds).toBeGreaterThanOrEqual(15)
+  expect(shorts.seconds).toBeLessThanOrEqual(40)
+  expect(shorts.scenes[0].end).toBe(3)
+  expect(shorts.scenes[0].role).toBe('hook')
+}
+
+describe('오늘의 문제 생성기', () => {
+  const types = allTypes()
+
+  it('중2 단원마다 유형이 3개 이상이다', () => {
+    const counts = new Map()
+    for (const type of types) counts.set(type.unitId, (counts.get(type.unitId) || 0) + 1)
+    expect(counts.size).toBe(11)
+    for (const count of counts.values()) expect(count).toBeGreaterThanOrEqual(3)
+  })
+
+  for (const type of types) {
+    for (const level of levels) {
+      it(`${type.unitName} · ${type.name} · ${level} 200회`, () => {
+        for (let i = 0; i < 200; i += 1) {
+          let problem
+          try {
+            problem = type.generate(rngFrom(`${type.id}|${level}|${i}`), level, {
+              rng: rngFrom(`${type.id}|${level}|${i}`),
+              level,
+              unitId: type.unitId,
+              unitName: type.unitName,
+            })
+          } catch (error) {
+            throw new Error(`${type.id} ${level} #${i} 생성 실패: ${error.message}`)
+          }
+          try {
+            check(problem)
+          } catch (error) {
+            throw new Error(`${type.id} ${level} #${i} ${JSON.stringify(problem.params)} ${error.message}`)
+          }
+        }
+      })
+    }
+  }
+
+  it('같은 날, 같은 단원이면 같은 문제다', () => {
+    const first = dailyProblem({ date: '2026-12-08', unitId: 'm2-pythagoras', attempt: 0, level: 'mid' })
+    const second = dailyProblem({ date: '2026-12-08', unitId: 'm2-pythagoras', attempt: 0, level: 'mid' })
+    expect(second.stemText).toBe(first.stemText)
+    expect(second.answer).toBe(first.answer)
+    let changed = 0
+    for (let day = 1; day <= 24; day += 1) {
+      const date = `2026-04-${String(day).padStart(2, '0')}`
+      const original = dailyProblem({ date, unitId: 'm2-rational', attempt: 0, level: 'mid' })
+      const twin = dailyProblem({ date, unitId: 'm2-rational', attempt: 1, level: 'mid' })
+      expect(twin.typeId).toBe(original.typeId)
+      if (twin.stemText !== original.stemText) changed += 1
+    }
+    expect(changed).toBeGreaterThan(18)
+  })
+})

@@ -28,13 +28,17 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== self.location.origin) return
   if (url.pathname.endsWith('/data/history.json')) return
-  if (isDdayPath(url.pathname)) return
+  if (isDdayPath(url.pathname) || isTodayPath(url.pathname)) return
 
   event.respondWith(routeFetch(event, request))
 })
 
 function isDdayPath(pathname) {
   return pathname === '/moses-subs-1000/dday' || pathname.startsWith('/moses-subs-1000/dday/')
+}
+
+function isTodayPath(pathname) {
+  return pathname === '/moses-subs-1000/today' || pathname.startsWith('/moses-subs-1000/today/')
 }
 
 async function controlsDday(event) {

@@ -1,0 +1,18 @@
+{
+  "form": {
+    "actionUrl": "",
+    "entries": {
+      "unitId": "",
+      "typeId": "",
+      "date": "",
+      "correct": "",
+      "ease": "",
+      "like": ""
+    }
+  },
+  "thresholds": {
+    "minSample": 5,
+    "down": { "hardRate": 0.5, "maxAccuracy": 0.5 },
+    "up": { "easyRate": 0.6, "minAccuracy": 0.85 }
+  }
+}

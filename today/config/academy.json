@@ -1,0 +1,10 @@
+{
+  "academyName": "모세수학학원",
+  "channelName": "모세수학",
+  "region": "청주",
+  "placeLine": "모세수학학원 · 청주",
+  "placeHashtags": ["#중등수학", "#중2수학", "#수학학원"],
+  "youtubeHashtags": ["#수학", "#중2", "#수학문제"],
+  "placeTemplate": "{{hook}}\n\n오늘 한 문제. 정답은 댓글에 남겨 보세요.\n{{placeLine}}\n\n{{tags}}",
+  "youtubeTemplate": "{{hook}}\n\n풀이는 영상 안에 있어요.\n{{channelName}}\n\n{{tags}}"
+}

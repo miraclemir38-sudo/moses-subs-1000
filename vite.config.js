@@ -1,7 +1,50 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { cpSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
+import { stampToday } from './scripts/stamp-today-sw.mjs'
+
+function todaySite() {
+  const root = resolve('today')
+  const mount = '/moses-subs-1000/today'
+  const types = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.webmanifest': 'application/manifest+json',
+    '.png': 'image/png',
+    '.svg': 'image/svg+xml',
+  }
+  const serve = (req, res, next) => {
+    const raw = decodeURIComponent((req.url || '').split('?')[0])
+    if (raw !== mount && !raw.startsWith(`${mount}/`)) return next()
+    let rel = raw.slice(mount.length).replace(/^\/+/, '')
+    if (rel === '') rel = 'index.html'
+    const path = normalize(join(root, rel))
+    if (path !== root && !path.startsWith(root + sep)) return next()
+    let file = path
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
+    if (!existsSync(file) || !statSync(file).isFile()) return next()
+    res.setHeader('Content-Type', types[extname(file)] || 'application/octet-stream')
+    createReadStream(file).pipe(res)
+  }
+  return {
+    name: 'today-site',
+    configureServer(server) {
+      server.middlewares.use(serve)
+    },
+    closeBundle() {
+      if (process.env.VITEST) return
+      const dest = resolve('dist/today')
+      cpSync(root, dest, {
+        recursive: true,
+        filter: (src) => !src.endsWith(`${sep}logo-source.png`),
+      })
+      stampToday(dest)
+    },
+  }
+}
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url))
 
@@ -38,7 +81,7 @@ export const pagesBase = '/moses-subs-1000/'
 
 export default defineConfig({
   base: pagesBase,
-  plugins: [staticSiteExtras()],
+  plugins: [staticSiteExtras(), todaySite()],
   build: {
     rollupOptions: {
       input: {

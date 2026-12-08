@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "digits": ["영", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"],
+  "ten": "십",
+  "variables": {
+    "x": "엑스",
+    "y": "와이",
+    "a": "에이",
+    "b": "비"
+  },
+  "units": {
+    "cm": {
+      "spoken": "센치미터",
+      "suffix": "니까",
+      "aliases": ["cm", "CM", "센티미터", "센치미터"]
+    }
+  },
+  "ratio": {
+    "joiner": "대",
+    "digitUntil": 10
+  },
+  "powers": {
+    "attached": {
+      "2": "의제곱",
+      "3": "의세제곱"
+    },
+    "exprTemplate": "{base}의 {exp}승",
+    "plus": "더하기",
+    "minus": "빼기"
+  },
+  "times": {
+    "native": {
+      "1": "한",
+      "2": "두",
+      "3": "세",
+      "4": "네",
+      "5": "다섯",
+      "6": "여섯",
+      "7": "일곱",
+      "8": "여덟",
+      "9": "아홉",
+      "10": "열"
+    },
+    "suffix": " 배"
+  },
+  "dimensions": {
+    "labels": ["가로", "세로", "높이"],
+    "separator": ""
+  },
+  "phrases": {
+    "rightIsosceles": "직각 이등변삼각형"
+  },
+  "rules": [
+    {
+      "id": "right-isosceles",
+      "type": "literal",
+      "from": "직각이등변삼각형",
+      "to": "직각 이등변삼각형",
+      "note": "직각 이등변삼각형은 띄어 쓴다"
+    },
+    {
+      "id": "cm-unit",
+      "type": "unit-cm",
+      "note": "길이 단위는 센치미터, 뒤에는 니까. 센치미터이니까는 쓰지 않는다"
+    },
+    {
+      "id": "power-attach",
+      "type": "regex",
+      "pattern": "(\\d+)의\\s*(제곱|세제곱)",
+      "flags": "g",
+      "replacement": "$1의$2",
+      "note": "제곱 표현은 붙여 쓴다"
+    },
+    {
+      "id": "ratio-colon",
+      "type": "ratio-colon",
+      "note": "비는 콜론 없이 대를 붙여 쓴다"
+    },
+    {
+      "id": "native-times",
+      "type": "native-times",
+      "note": "4배는 네 배처럼 순우리말 수와 띄어 쓴다"
+    },
+    {
+      "id": "coef-letter",
+      "type": "coef-letter",
+      "note": "계수와 문자는 붙여 쓴다"
+    },
+    {
+      "id": "var-x",
+      "type": "regex",
+      "pattern": "(?<![A-Za-z가-힣])x(?![A-Za-z])",
+      "flags": "g",
+      "replacement": "엑스"
+    },
+    {
+      "id": "var-y",
+      "type": "regex",
+      "pattern": "(?<![A-Za-z가-힣])y(?![A-Za-z])",
+      "flags": "g",
+      "replacement": "와이"
+    },
+    {
+      "id": "coef-word",
+      "type": "regex",
+      "pattern": "(\\d+)\\s+(엑스|와이|에이|비)",
+      "flags": "g",
+      "replacement": "$1$2"
+    },
+    {
+      "id": "dim-space",
+      "type": "attach-dim",
+      "note": "가로, 세로 뒤의 숫자는 붙여 쓴다"
+    },
+    {
+      "id": "if-end",
+      "type": "literal",
+      "from": "면?",
+      "to": "면.",
+      "note": "문장 끝 면? 는 면. 으로 쓴다"
+    }
+  ]
+}

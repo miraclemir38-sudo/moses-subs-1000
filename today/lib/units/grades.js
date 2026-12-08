@@ -1,4 +1,5 @@
 import { intDistractors } from '../choices.js'
+import { readingHasBatchim } from '../josa.js'
 import { finish, lesson, sayNumber } from '../problem.js'
 import { int } from '../rng.js'
 
@@ -7,25 +8,93 @@ function evalFormula(formula) {
   return Function(`"use strict"; return (${formula})`)()
 }
 
-function sentence(text) {
+function dot(text) {
   const value = String(text).trim()
-  return /[.?]$/.test(value) ? value : `${value}.`
+  return /[.?!]$/.test(value) ? value : `${value}.`
+}
+
+function ya(n) {
+  return `${sayNumber(n)}${readingHasBatchim(n) ? '이야' : '야'}`
+}
+
+function eul(n) {
+  return `${sayNumber(n)}${readingHasBatchim(n) ? '을' : '를'}`
+}
+
+function eun(n) {
+  return `${sayNumber(n)}${readingHasBatchim(n) ? '은' : '는'}`
+}
+
+function euro(n) {
+  return `${sayNumber(n)}${readingHasBatchim(n) ? '으로' : '로'}`
+}
+
+function coefX(a) {
+  if (a === 1) return '엑스'
+  if (a === -1) return '마이너스엑스'
+  if (a < 0) return `마이너스 ${Math.abs(a)}엑스`
+  return `${a}엑스`
+}
+
+function speakAxB(a, b) {
+  const head = coefX(a)
+  if (b === 0) return head
+  if (b > 0) return `${head} 더하기 ${b}`
+  return `${head} 빼기 ${Math.abs(b)}`
+}
+
+function showLin(a, b) {
+  const head = a === 1 ? 'x' : a === -1 ? '-x' : `${a}x`
+  if (b === 0) return head
+  if (b > 0) return `${head} + ${b}`
+  return `${head} - ${Math.abs(b)}`
+}
+
+function showXPlus(n) {
+  if (n === 0) return 'x'
+  if (n > 0) return `x + ${n}`
+  return `x - ${Math.abs(n)}`
+}
+
+function showComplex(re, im) {
+  if (im === 0) return String(re)
+  if (im > 0) return `${re} + ${im}i`
+  return `${re} - ${Math.abs(im)}i`
+}
+
+function speakComplex(re, im) {
+  const imag = im < 0 ? `빼기 ${Math.abs(im)}아이` : `더하기 ${im}아이`
+  return `${sayNumber(re)} ${imag}`
+}
+
+function assertTalk(id, speech) {
+  const all = [...speech.setup, ...speech.idea, ...speech.calc, speech.answer, ...(speech.tip ? [speech.tip] : [])]
+  for (const line of all) {
+    if (/이다\.|한다\./.test(line)) throw new Error(`${id} 문어체 ${line}`)
+    if (line.includes('이어서 계산하면')) throw new Error(`${id} 빈 계산 ${line}`)
+    if (/-\d/.test(line) || /[A-Za-z()]/.test(line)) throw new Error(`${id} 기호 ${line}`)
+  }
+  if (speech.calc.some((line) => !/\d/.test(line))) throw new Error(`${id} 계산에 수가 없다`)
+  for (let i = 1; i < all.length; i += 1) {
+    if (all[i] === all[i - 1]) throw new Error(`${id} 같은 문장`)
+  }
 }
 
 function pose(ctx, spec) {
   const answer = evalFormula(spec.formula)
   if (!Number.isInteger(answer)) throw new Error(`${spec.typeId} 정수가 아님 ${spec.formula}`)
-  if (!Number.isInteger(spec.mid)) throw new Error(`${spec.typeId} 중간값`)
-  const said = sayNumber(answer)
-  const told = lesson({
-    setup: [sentence(spec.scene)],
-    idea: [sentence(spec.idea)],
-    calc: [`${spec.step} ${sayNumber(spec.mid)}이다.`, `이어서 계산하면 ${said}이다.`],
-    answer: `정답은 ${said}이다.`,
-    tip: sentence(spec.tip),
-    calcMarks: [String(Math.abs(spec.mid))],
-    answerMarks: [String(Math.abs(answer))],
-  })
+  const raw = spec.speak(answer)
+  const speech = {
+    setup: raw.setup.map(dot),
+    idea: raw.idea.map(dot),
+    calc: raw.calc.map(dot),
+    answer: dot(raw.answer),
+    tip: raw.tip ? dot(raw.tip) : undefined,
+    calcMarks: raw.calcMarks,
+    answerMarks: raw.answerMarks,
+  }
+  assertTalk(spec.typeId, speech)
+  const told = lesson(speech)
   const parts = [{ t: 'text', v: spec.prompt }]
   return finish(
     { ...ctx, typeName: spec.typeName },
@@ -38,13 +107,9 @@ function pose(ctx, spec) {
       answer: String(answer),
       distractors: intDistractors(answer),
       work: [{ expr: spec.formula, result: answer }],
-      explanation: [
-        { text: spec.explain },
-        ...(ctx.level !== 'low' ? [{ text: '식을 한 줄씩 나누면 같은 값이 나온다.' }] : []),
-        ...(ctx.level === 'high' ? [{ text: '수가 커져도 계산 순서는 같다.' }] : []),
-      ],
+      explanation: [{ text: spec.explain }],
       ...told,
-      hook: sentence(spec.scene),
+      hook: told.speech[0],
       visual: spec.typeName,
       caption: spec.typeName,
     },
@@ -88,14 +153,20 @@ function factorValue(rng, level, ctx) {
     typeName: '거듭제곱의 값',
     formula: `${repeatMul(2, a)}*${repeatMul(3, b)}`,
     params: { a, b },
-    mid: 2 ** a,
     prompt: `2의 ${a}제곱과 3의 ${b}제곱을 곱한 값은?`,
-    tex: `2^{${a}}\\times 3^{${b}}`,
-    scene: `2의 ${a}제곱과 3의 ${b}제곱을 곱한다.`,
-    idea: '같은 소인수를 지수만큼 곱한다.',
-    step: '2를 지수만큼 곱한 값은',
-    explain: `2를 ${a}번 곱한 뒤 3을 ${b}번 곱한다.`,
-    tip: '지수는 그 소인수를 곱하는 횟수이다.',
+    explain: `2를 ${a}번 곱하면 ${2 ** a}이고, 여기에 3을 ${b}번 곱한다.`,
+    speak(answer) {
+      const part = 2 ** a
+      return {
+        setup: [`2를 ${a}번, 3을 ${b}번 곱한 값을 구하자.`],
+        idea: ['같은 소인수를 지수만큼 먼저 곱하면 돼.'],
+        calc: [`2를 ${a}번 곱하면 ${ya(part)}.`, `거기에 3을 ${b}번 곱하면 ${ya(answer)}.`],
+        answer: `값은 ${ya(answer)}.`,
+        tip: '지수는 그 소인수를 곱하는 횟수야.',
+        calcMarks: [String(part)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -112,14 +183,20 @@ function factorGcd(rng, level, ctx) {
     typeName: '최대공약수',
     formula: `${repeatMul(2, e2)}*${repeatMul(3, e3)}`,
     params: { a, b, c, d },
-    mid: 2 ** e2,
-    prompt: `2^${a}×3^${b}과 2^${c}×3^${d}의 최대공약수는?`,
-    tex: `2^{${a}}\\times 3^{${b}},\\ 2^{${c}}\\times 3^{${d}}`,
-    scene: '두 수를 소인수분해한 뒤 공통 소인수를 고른다.',
-    idea: '같은 소인수의 더 작은 지수를 곱한다.',
-    step: '공통인 2의 거듭제곱은',
-    explain: `2의 지수는 ${e2}, 3의 지수는 ${e3}이다.`,
-    tip: '최대공약수는 공통 소인수만 모은 수이다.',
+    prompt: `2의 ${a}제곱 곱하기 3의 ${b}제곱과, 2의 ${c}제곱 곱하기 3의 ${d}제곱의 최대공약수는?`,
+    explain: `공통인 2의 지수는 ${e2}, 3의 지수는 ${e3}이다.`,
+    speak(answer) {
+      const part = 2 ** e2
+      return {
+        setup: [`2의 ${a}제곱 곱하기 3의 ${b}제곱과, 2의 ${c}제곱 곱하기 3의 ${d}제곱의 최대공약수를 구하자.`],
+        idea: ['같은 소인수에서는 더 작은 지수를 고르면 돼.'],
+        calc: [`공통인 2의 거듭제곱은 ${ya(part)}.`, `거기에 3의 ${e3}제곱 ${eul(3 ** e3)} 곱하면 ${ya(answer)}.`],
+        answer: `최대공약수는 ${ya(answer)}.`,
+        tip: '공통으로 들어 있는 소인수만 모아.',
+        calcMarks: [String(part)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -136,14 +213,20 @@ function factorLcm(rng, level, ctx) {
     typeName: '최소공배수',
     formula: `${repeatMul(2, e2)}*${repeatMul(3, e3)}`,
     params: { a, b, c, d },
-    mid: 2 ** e2,
-    prompt: `2^${a}×3^${b}과 2^${c}×3^${d}의 최소공배수는?`,
-    tex: `2^{${a}}\\times 3^{${b}},\\ 2^{${c}}\\times 3^{${d}}`,
-    scene: '두 수의 최소공배수를 소인수로 구한다.',
-    idea: '같은 소인수의 더 큰 지수를 곱한다.',
-    step: '2의 더 큰 거듭제곱은',
-    explain: `2의 지수는 ${e2}, 3의 지수는 ${e3}이다.`,
-    tip: '최소공배수는 각 소인수의 가장 큰 지수를 쓴다.',
+    prompt: `2의 ${a}제곱 곱하기 3의 ${b}제곱과, 2의 ${c}제곱 곱하기 3의 ${d}제곱의 최소공배수는?`,
+    explain: `더 큰 2의 지수는 ${e2}, 3의 지수는 ${e3}이다.`,
+    speak(answer) {
+      const part = 2 ** e2
+      return {
+        setup: [`2의 ${a}제곱 곱하기 3의 ${b}제곱과, 2의 ${c}제곱 곱하기 3의 ${d}제곱의 최소공배수를 구하자.`],
+        idea: ['같은 소인수에서는 더 큰 지수를 고르면 돼.'],
+        calc: [`2의 더 큰 거듭제곱은 ${ya(part)}.`, `거기에 3의 ${e3}제곱 ${eul(3 ** e3)} 곱하면 ${ya(answer)}.`],
+        answer: `최소공배수는 ${ya(answer)}.`,
+        tip: '각 소인수의 가장 큰 지수만 남기면 돼.',
+        calcMarks: [String(part)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -155,14 +238,20 @@ function intAdd(rng, level, ctx) {
     typeName: '정수의 덧셈',
     formula: `(${a})+(${b})`,
     params: { a, b },
-    mid: a,
-    prompt: `${a} + (${b})의 값은?`,
-    tex: `${a}+(${b})`,
-    scene: '부호가 있는 두 정수를 더한다.',
-    idea: '부호가 같으면 절댓값을 더하고, 다르면 큰 쪽에서 뺀다.',
-    step: '처음 수는',
-    explain: `${a}에 ${b}를 더한다.`,
-    tip: '빼기는 반대 부호를 더하는 것과 같다.',
+    prompt: b < 0 ? `${a} - ${Math.abs(b)}의 값은?` : `${a} + ${b}의 값은?`,
+    explain: `${a}에 ${b}를 더하면 ${a + b}이다.`,
+    speak(answer) {
+      const how = b < 0 ? `${sayNumber(a)}에서 ${eul(Math.abs(b))} 빼면` : `${sayNumber(a)}에 ${eul(b)} 더하면`
+      return {
+        setup: [b < 0 ? `${sayNumber(a)}에서 ${eul(Math.abs(b))} 빼 보자.` : `${sayNumber(a)}에 ${eul(b)} 더해 보자.`],
+        idea: ['부호가 같으면 절댓값을 더하고, 다르면 큰 쪽에서 빼.'],
+        calc: [`${how} ${ya(answer)}.`],
+        answer: `계산 결과는 ${ya(answer)}.`,
+        tip: '빼기는 반대 부호를 더하는 것과 같아.',
+        calcMarks: [String(Math.abs(b))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -174,14 +263,19 @@ function intMul(rng, level, ctx) {
     typeName: '정수의 곱셈',
     formula: `(${a})*(${b})`,
     params: { a, b },
-    mid: a,
-    prompt: `${a} × (${b})의 값은?`,
-    tex: `${a}\\times(${b})`,
-    scene: '부호가 있는 두 정수를 곱한다.',
-    idea: '절댓값을 곱한 뒤, 부호가 다르면 음수로 둔다.',
-    step: '처음 수는',
-    explain: `${a}와 ${b}의 절댓값을 곱하고 부호를 정한다.`,
-    tip: '음수가 짝수 개이면 결과는 양수이다.',
+    prompt: b < 0 ? `${a} × (${b})의 값은?` : `${a} × ${b}의 값은?`,
+    explain: `${a}와 ${b}를 곱하면 ${a * b}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${sayNumber(a)} 곱하기 ${eul(b)} 계산하자.`],
+        idea: ['절댓값을 먼저 곱하고, 부호가 다르면 마이너스를 붙여.'],
+        calc: [`${Math.abs(a)} 곱하기 ${Math.abs(b)}는 ${Math.abs(a * b)}이야.`, `부호를 정하면 ${ya(answer)}.`],
+        answer: `곱은 ${ya(answer)}.`,
+        tip: '음수가 짝수 개이면 결과는 양수야.',
+        calcMarks: [String(Math.abs(a * b))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -194,14 +288,19 @@ function intDiv(rng, level, ctx) {
     typeName: '정수의 나눗셈',
     formula: `(${a})/(${b})`,
     params: { a, b, q },
-    mid: a,
     prompt: `${a} ÷ ${b}의 값은?`,
-    tex: `${a}\\div ${b}`,
-    scene: '나누어떨어지는 두 정수의 몫을 구한다.',
-    idea: '나누는 수를 몇 번 곱하면 나누어지는 수가 되는지 본다.',
-    step: '나누어지는 수는',
-    explain: `${b} × ${q} = ${a}이다.`,
-    tip: '몫의 부호는 곱셈과 같은 규칙이다.',
+    explain: `${b} 곱하기 ${q}는 ${a}이므로 몫은 ${q}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${sayNumber(a)} 나누기 ${eul(b)} 계산하자.`],
+        idea: [`${sayNumber(b)}를 몇 번 곱하면 ${sayNumber(a)}가 되는지 보면 돼.`],
+        calc: [`${sayNumber(b)} 곱하기 ${sayNumber(q)}는 ${ya(a)}.`, `그래서 몫은 ${ya(answer)}.`],
+        answer: `나눈 결과는 ${ya(answer)}.`,
+        tip: '몫의 부호도 곱셈이랑 같아.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -215,14 +314,19 @@ function exprCoef(rng, level, ctx) {
     typeName: '동류항',
     formula: `(${a})+(${c})`,
     params: { a, c, b, d },
-    mid: a,
-    prompt: `${a}x + (${b}) + (${c})x + (${d})에서 x의 계수는?`,
-    tex: `${a}x+(${b})+(${c})x+(${d})`,
-    scene: '엑스 제곱이 없는 일차식을 동류항끼리 모은다.',
-    idea: '문자가 같은 항의 계수만 더한다.',
-    step: '첫 계수는',
-    explain: `x의 계수는 ${a}와 ${c}를 더한 값이다.`,
-    tip: '숫자만 있는 항은 계수에 넣지 않는다.',
+    prompt: `${showLin(a, b)} + ${showLin(c, d)}에서 x의 계수는?`,
+    explain: `x의 계수는 ${a}와 ${c}를 더한 ${a + c}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${speakAxB(a, b)}에 ${speakAxB(c, d)}를 더하자.`],
+        idea: ['엑스항끼리, 숫자끼리 따로 모으면 돼.'],
+        calc: [`엑스 계수 ${sayNumber(a)} 더하기 ${sayNumber(c)}는 ${ya(answer)}.`],
+        answer: `엑스의 계수는 ${ya(answer)}.`,
+        tip: '숫자만 있는 항은 계수에 넣지 마.',
+        calcMarks: [String(Math.abs(a)), String(Math.abs(c))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -235,14 +339,20 @@ function exprValue(rng, level, ctx) {
     typeName: '식의 값',
     formula: `(${a})*(${k})+(${b})`,
     params: { a, b, k },
-    mid: a * k,
-    prompt: `${a}x + (${b})에 x = ${k}를 대입한 값은?`,
-    tex: `${a}x+(${b})`,
-    scene: '문자에 수를 넣어 식의 값을 구한다.',
-    idea: '문자를 수로 바꾼 뒤 곱셈을 먼저 한다.',
-    step: '계수와 문자를 곱한 값은',
-    explain: `${a} × ${k}에 ${b}를 더한다.`,
-    tip: '대입한 뒤에는 문자가 남지 않는다.',
+    prompt: `${showLin(a, b)}에 x = ${k}를 대입한 값은?`,
+    explain: `${a} 곱하기 ${k}에 ${b}를 더하면 ${a * k + b}이다.`,
+    speak(answer) {
+      const prod = a * k
+      return {
+        setup: [`${speakAxB(a, b)}에 엑스 대신 ${eul(k)} 넣자.`],
+        idea: ['곱셈을 먼저 하고, 그다음 상수항을 더해.'],
+        calc: [`${coefX(a)} 곱하기 ${sayNumber(k)}는 ${ya(prod)}.`, `거기에 ${sayNumber(b)}를 더하면 ${ya(answer)}.`],
+        answer: `식의 값은 ${ya(answer)}.`,
+        tip: '넣은 뒤에는 문자가 남지 않아.',
+        calcMarks: [String(Math.abs(prod))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -255,14 +365,19 @@ function exprDist(rng, level, ctx) {
     typeName: '분배법칙',
     formula: `(${k})*(${a})`,
     params: { k, a, b },
-    mid: k,
-    prompt: `${k}(${a}x + (${b}))를 전개했을 때 x의 계수는?`,
-    tex: `${k}(${a}x+(${b}))`,
-    scene: '괄호 안을 분배법칙으로 편다.',
-    idea: '괄호 밖의 수를 엑스 항과 상수항에 각각 곱한다.',
-    step: '괄호 밖의 수는',
-    explain: `x의 계수는 ${k} × ${a}이다.`,
-    tip: '전개한 뒤 동류항이 있으면 다시 모은다.',
+    prompt: `${k}(${showLin(a, b)})를 전개했을 때 x의 계수는?`,
+    explain: `x의 계수는 ${k} 곱하기 ${a}인 ${k * a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${k} 곱하기 ${speakAxB(a, b)}를 펼치자.`],
+        idea: ['괄호 밖 수를 엑스항과 상수항에 각각 곱하면 돼.'],
+        calc: [`${k} 곱하기 ${sayNumber(a)}는 ${ya(answer)}.`],
+        answer: `엑스 계수는 ${ya(answer)}.`,
+        tip: '펼친 뒤 같은 항이 있으면 다시 모아.',
+        calcMarks: [String(Math.abs(k))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -276,14 +391,21 @@ function eqSimple(rng, level, ctx) {
     typeName: '일차방정식',
     formula: `((${c})-(${b}))/(${a})`,
     params: { a, b, c, x },
-    mid: c - b,
-    prompt: `${a}x + (${b}) = ${c}일 때 x의 값은?`,
-    tex: `${a}x+(${b})=${c}`,
-    scene: '일차방정식에서 문자 항을 한쪽으로 모은다.',
-    idea: '상수항을 우변으로 옮긴 뒤 계수로 나눈다.',
-    step: '상수항을 옮긴 값은',
-    explain: `${c}에서 ${b}를 빼고 ${a}로 나눈다.`,
-    tip: '등식의 양변에 같은 계산을 해도 같다.',
+    prompt: `${showLin(a, b)} = ${c}일 때 x의 값은?`,
+    explain: `${c}에서 ${b}를 빼고 ${a}로 나누면 ${x}이다.`,
+    speak(answer) {
+      const moved = c - b
+      const move = b < 0 ? `양변에 ${eul(Math.abs(b))} 더하면` : `양변에서 ${eul(b)} 빼면`
+      return {
+        setup: [`${speakAxB(a, b)}은 ${sayNumber(c)}와 같아.`],
+        idea: ['상수항을 한쪽으로 옮긴 뒤, 엑스 계수로 나누자.'],
+        calc: [`${move} ${coefX(a)}는 ${ya(moved)}.`, `양변을 ${euro(a)} 나누면 엑스는 ${ya(answer)}.`],
+        answer: `엑스 값은 ${ya(answer)}.`,
+        tip: '양변에 같은 계산을 해도 식은 같아.',
+        calcMarks: [String(Math.abs(moved))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -299,14 +421,25 @@ function eqBoth(rng, level, ctx) {
     typeName: '양변의 일차식',
     formula: `((${d})-(${b}))/((${a})-(${c}))`,
     params: { a, b, c, d, x },
-    mid: d - b,
-    prompt: `${a}x + (${b}) = ${c}x + (${d})일 때 x의 값은?`,
-    tex: `${a}x+(${b})=${c}x+(${d})`,
-    scene: '양변에 문자가 있는 방정식을 푼다.',
-    idea: '문자 항은 좌변, 상수항은 우변으로 모은다.',
-    step: '상수항을 모으면',
-    explain: `x의 계수는 ${a} - (${c})이다.`,
-    tip: '우변으로 옮기면 부호가 바뀐다.',
+    prompt: `${showLin(a, b)} = ${showLin(c, d)}일 때 x의 값은?`,
+    explain: `상수항을 모으면 ${d - b}이고, x의 계수 ${a - c}로 나누면 ${x}이다.`,
+    speak(answer) {
+      const moved = d - b
+      const coef = a - c
+      return {
+        setup: [`${speakAxB(a, b)}은 ${speakAxB(c, d)}와 같아.`],
+        idea: ['엑스항은 왼쪽으로, 숫자는 오른쪽으로 모으자.'],
+        calc: [
+          `오른쪽 숫자에서 왼쪽 숫자를 빼면 ${ya(moved)}.`,
+          `엑스 계수는 ${sayNumber(a)} 빼기 ${sayNumber(c)}라서 ${ya(coef)}.`,
+          `${sayNumber(moved)} 나누기 ${sayNumber(coef)}는 ${ya(answer)}.`,
+        ],
+        answer: `엑스 값은 ${ya(answer)}.`,
+        tip: '오른쪽으로 넘기면 부호가 바뀌어.',
+        calcMarks: [String(Math.abs(moved)), String(Math.abs(coef))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -318,13 +451,19 @@ function eqWord(rng, level, ctx) {
     typeName: '합으로 미지수',
     formula: `(${sum})-(${one})`,
     params: { sum, one },
-    mid: sum,
     prompt: `두 수의 합이 ${sum}이고 한 수가 ${one}일 때 다른 수는?`,
-    scene: '합이 알려져 있을 때 나머지 수를 구한다.',
-    idea: '합에서 알고 있는 수를 뺀다.',
-    step: '두 수의 합은',
-    explain: `${sum}에서 ${one}을 뺀다.`,
-    tip: '구한 수를 다시 더해 합과 같은지 확인한다.',
+    explain: `${sum}에서 ${one}을 빼면 ${sum - one}이다.`,
+    speak(answer) {
+      return {
+        setup: [`두 수의 합이 ${ya(sum)}, 한 수는 ${ya(one)}.`],
+        idea: ['합에서 알고 있는 수를 빼면 나머지가 나와.'],
+        calc: [`${sayNumber(sum)} 빼기 ${sayNumber(one)}는 ${ya(answer)}.`],
+        answer: `다른 수는 ${ya(answer)}.`,
+        tip: '두 수를 다시 더해서 합과 같은지 확인해.',
+        calcMarks: [String(sum)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -337,14 +476,19 @@ function directY(rng, level, ctx) {
     typeName: '정비례의 값',
     formula: `(${a})*(${x})`,
     params: { a, x },
-    mid: a,
     prompt: `y = ${a}x일 때 x = ${x}이면 y의 값은?`,
-    tex: `y=${a}x`,
-    scene: '정비례 관계에서 y의 값을 구한다.',
-    idea: 'y는 x에 비례상수를 곱한 값이다.',
-    step: '비례상수는',
-    explain: `${a}에 ${x}를 곱한다.`,
-    tip: '정비례 그래프는 원점을 지나는 직선이다.',
+    explain: `${a} 곱하기 ${x}는 ${a * x}이다.`,
+    speak(answer) {
+      return {
+        setup: [`와이는 ${coefX(a)} 곱하기 엑스이고, 엑스는 ${ya(x)}.`],
+        idea: ['정비례에서는 비례상수를 엑스에 곱하면 와이가 나와.'],
+        calc: [`${sayNumber(a)} 곱하기 ${sayNumber(x)}는 ${ya(answer)}.`],
+        answer: `와이는 ${ya(answer)}.`,
+        tip: '정비례 그래프는 원점을 지나는 직선이야.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -357,14 +501,19 @@ function inverseY(rng, level, ctx) {
     typeName: '반비례의 값',
     formula: `(${k})/(${d})`,
     params: { k, d },
-    mid: k,
     prompt: `xy = ${k}이고 x = ${d}일 때 y의 값은?`,
-    tex: `xy=${k}`,
-    scene: '반비례 관계에서 나머지 값을 구한다.',
-    idea: '곱이 일정하므로 한 수로 나누면 된다.',
-    step: '두 수의 곱은',
-    explain: `${k}를 ${d}로 나눈다.`,
-    tip: '반비례는 한 수가 커지면 다른 수는 작아진다.',
+    explain: `${k} 나누기 ${d}는 ${k / d}이다.`,
+    speak(answer) {
+      return {
+        setup: [`엑스 곱하기 와이는 ${ya(k)}, 엑스는 ${ya(d)}.`],
+        idea: ['곱이 정해져 있으면 한 수로 나누면 다른 수가 나와.'],
+        calc: [`${sayNumber(k)} 나누기 ${sayNumber(d)}는 ${ya(answer)}.`],
+        answer: `와이는 ${ya(answer)}.`,
+        tip: '한 수가 커지면 다른 수는 작아져.',
+        calcMarks: [String(Math.abs(k))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -377,14 +526,19 @@ function directA(rng, level, ctx) {
     typeName: '비례상수',
     formula: `(${y})/(${x})`,
     params: { x, y, a },
-    mid: y,
     prompt: `정비례 y = ax의 그래프가 점 (${x}, ${y})를 지날 때 a의 값은?`,
-    tex: `(${x},\\ ${y})`,
-    scene: '점을 지나는 정비례의 비례상수를 구한다.',
-    idea: '비례상수는 y를 x로 나눈 값이다.',
-    step: '점의 y좌표는',
-    explain: `${y}를 ${x}로 나눈다.`,
-    tip: '원점이 아닌 한 점이면 비례상수가 정해진다.',
+    explain: `${y} 나누기 ${x}는 ${y / x}이다.`,
+    speak(answer) {
+      return {
+        setup: [`정비례 그래프가 엑스 ${sayNumber(x)}, 와이 ${sayNumber(y)}를 지나.`],
+        idea: ['비례상수는 와이좌표를 엑스좌표로 나눈 값이야.'],
+        calc: [`${sayNumber(y)} 나누기 ${sayNumber(x)}는 ${ya(answer)}.`],
+        answer: `비례상수는 ${ya(answer)}.`,
+        tip: '원점이 아닌 점 하나면 비례상수가 정해져.',
+        calcMarks: [String(Math.abs(y))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -395,13 +549,19 @@ function angleComp(rng, level, ctx) {
     typeName: '여각',
     formula: `(90)-(${a})`,
     params: { a },
-    mid: 90,
     prompt: `한 각이 ${a}도일 때 그 여각은 몇 도인가?`,
-    scene: '합이 직각이 되는 각을 구한다.',
-    idea: '여각은 90도에서 주어진 각을 뺀 각이다.',
-    step: '직각은',
-    explain: `90도에서 ${a}도를 뺀다.`,
-    tip: '여각의 합은 90도이다.',
+    explain: `90에서 ${a}를 빼면 ${90 - a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`한 각이 ${ya(a)}, 그 여각을 구하자.`],
+        idea: ['여각은 90도에서 그 각을 뺀 각이야.'],
+        calc: [`90 빼기 ${sayNumber(a)}는 ${ya(answer)}.`],
+        answer: `여각은 ${ya(answer)}.`,
+        tip: '두 여각을 더하면 90도가 돼.',
+        calcMarks: ['90'],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -412,13 +572,19 @@ function angleSupp(rng, level, ctx) {
     typeName: '보각',
     formula: `(180)-(${a})`,
     params: { a },
-    mid: 180,
     prompt: `한 각이 ${a}도일 때 그 보각은 몇 도인가?`,
-    scene: '합이 평각이 되는 각을 구한다.',
-    idea: '보각은 180도에서 주어진 각을 뺀 각이다.',
-    step: '평각은',
-    explain: `180도에서 ${a}도를 뺀다.`,
-    tip: '보각의 합은 180도이다.',
+    explain: `180에서 ${a}를 빼면 ${180 - a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`한 각이 ${ya(a)}, 그 보각을 구하자.`],
+        idea: ['보각은 180도에서 그 각을 뺀 각이야.'],
+        calc: [`180 빼기 ${sayNumber(a)}는 ${ya(answer)}.`],
+        answer: `보각은 ${ya(answer)}.`,
+        tip: '두 보각을 더하면 180도가 돼.',
+        calcMarks: ['180'],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -429,13 +595,19 @@ function angleParallel(rng, level, ctx) {
     typeName: '평행선의 동측내각',
     formula: `(180)-(${a})`,
     params: { a },
-    mid: 180,
     prompt: `두 평행선을 한 직선이 자를 때 한 동측내각이 ${a}도이면 다른 동측내각은 몇 도인가?`,
-    scene: '평행선에서 같은 쪽에 있는 안쪽 각을 구한다.',
-    idea: '동측내각의 합은 180도이다.',
-    step: '두 각의 합은',
-    explain: `180도에서 ${a}도를 뺀다.`,
-    tip: '엇각과 동위각은 크기가 같다.',
+    explain: `180에서 ${a}를 빼면 ${180 - a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`평행선에서 같은 쪽 안쪽 각이 ${ya(a)}.`],
+        idea: ['동측내각의 합은 180도야.'],
+        calc: [`180 빼기 ${sayNumber(a)}는 ${ya(answer)}.`],
+        answer: `다른 동측내각은 ${ya(answer)}.`,
+        tip: '엇각이랑 동위각은 크기가 같아.',
+        calcMarks: ['180'],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -448,13 +620,20 @@ function congPeri(rng, level, ctx) {
     typeName: '합동인 삼각형의 둘레',
     formula: `(${a})+(${b})+(${c})`,
     params: { a, b, c },
-    mid: a + b,
     prompt: `합동인 삼각형의 세 변이 ${a}, ${b}, ${c}일 때 둘레는?`,
-    scene: '합동인 삼각형은 대응하는 변이 같다.',
-    idea: '둘레는 세 변의 합이다.',
-    step: '두 변의 합은',
-    explain: `${a}, ${b}, ${c}를 모두 더한다.`,
-    tip: '합동이면 변의 길이를 다시 잴 필요가 없다.',
+    explain: `${a}, ${b}, ${c}를 더하면 ${a + b + c}이다.`,
+    speak(answer) {
+      const pair = a + b
+      return {
+        setup: [`합동인 삼각형의 세 변이 ${a}, ${b}, ${c}야.`],
+        idea: ['둘레는 세 변을 모두 더한 값이야.'],
+        calc: [`${sayNumber(a)} 더하기 ${sayNumber(b)}는 ${ya(pair)}.`, `거기에 ${eul(c)} 더하면 ${ya(answer)}.`],
+        answer: `둘레는 ${ya(answer)}.`,
+        tip: '합동이면 대응변 길이는 다시 재지 않아도 돼.',
+        calcMarks: [String(pair)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -466,13 +645,20 @@ function congAngle(rng, level, ctx) {
     typeName: '삼각형의 나머지 각',
     formula: `(180)-(${a})-(${b})`,
     params: { a, b },
-    mid: 180 - a,
     prompt: `삼각형의 두 각이 ${a}도, ${b}도일 때 나머지 한 각은 몇 도인가?`,
-    scene: '삼각형의 세 각을 더하면 평각이다.',
-    idea: '180도에서 알고 있는 두 각을 뺀다.',
-    step: '한 각을 뺀 값은',
-    explain: `180도에서 ${a}도와 ${b}도를 뺀다.`,
-    tip: '합동인 삼각형은 대응하는 각도 같다.',
+    explain: `180에서 ${a}와 ${b}를 빼면 ${180 - a - b}이다.`,
+    speak(answer) {
+      const left = 180 - a
+      return {
+        setup: [`삼각형의 두 각이 ${a}도와 ${b}도야.`],
+        idea: ['세 각의 합은 180도니까, 아는 두 각을 빼면 돼.'],
+        calc: [`180 빼기 ${sayNumber(a)}는 ${ya(left)}.`, `거기서 ${eul(b)} 빼면 ${ya(answer)}.`],
+        answer: `나머지 각은 ${ya(answer)}.`,
+        tip: '합동인 삼각형은 대응각도 같아.',
+        calcMarks: [String(left)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -484,13 +670,19 @@ function congSide(rng, level, ctx) {
     typeName: '대응변의 합',
     formula: `(${a})+(${b})`,
     params: { a, b },
-    mid: a,
     prompt: `합동인 두 삼각형에서 대응하는 두 변이 ${a}, ${b}일 때 그 합은?`,
-    scene: '합동에서 대응하는 변은 길이가 같다.',
-    idea: '대응변 두 개를 더한다.',
-    step: '한 대응변은',
-    explain: `${a}와 ${b}를 더한다.`,
-    tip: '대응 꼭짓점의 순서를 맞추면 대응변이 보인다.',
+    explain: `${a}와 ${b}를 더하면 ${a + b}이다.`,
+    speak(answer) {
+      return {
+        setup: [`대응변 두 개가 ${a}와 ${b}야.`],
+        idea: ['대응변은 길이가 같으니 두 수를 더하면 돼.'],
+        calc: [`${sayNumber(a)} 더하기 ${sayNumber(b)}는 ${ya(answer)}.`],
+        answer: `두 변의 합은 ${ya(answer)}.`,
+        tip: '대응 꼭짓점 순서를 맞추면 어느 변인지 보여.',
+        calcMarks: [String(a)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -501,13 +693,20 @@ function polySum(rng, level, ctx) {
     typeName: '내각의 합',
     formula: `((${n})-2)*180`,
     params: { n },
-    mid: n - 2,
     prompt: `${n}각형의 내각의 합은 몇 도인가?`,
-    scene: '다각형을 삼각형으로 나누어 내각의 합을 구한다.',
-    idea: 'n각형은 삼각형 n-2개로 나뉜다.',
-    step: '나누어지는 삼각형의 개수는',
-    explain: `${n - 2}개에 180도를 곱한다.`,
-    tip: '삼각형의 내각의 합은 180도이다.',
+    explain: `${n - 2}개에 180을 곱하면 ${(n - 2) * 180}이다.`,
+    speak(answer) {
+      const count = n - 2
+      return {
+        setup: [`${n}각형의 내각의 합을 구하자.`],
+        idea: ['한 꼭짓점에서 대각선을 그으면 삼각형으로 나뉘어.'],
+        calc: [`삼각형은 ${ya(count)}.`, `${sayNumber(count)} 곱하기 180은 ${ya(answer)}.`],
+        answer: `내각의 합은 ${ya(answer)}.`,
+        tip: '삼각형 하나의 내각 합은 180도야.',
+        calcMarks: [String(count)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -518,13 +717,20 @@ function polyDiag(rng, level, ctx) {
     typeName: '대각선의 개수',
     formula: `((${n})*((${n})-3))/2`,
     params: { n },
-    mid: n * (n - 3),
     prompt: `${n}각형의 대각선은 모두 몇 개인가?`,
-    scene: '다각형의 대각선 개수를 구한다.',
-    idea: '한 꼭짓점에서 n-3개의 대각선이 나오고, 양 끝을 두 번 세므로 2로 나눈다.',
-    step: '나누기 전의 값은',
-    explain: `${n} × ${n - 3}을 2로 나눈다.`,
-    tip: '대각선은 이웃하지 않은 두 꼭짓점을 잇는다.',
+    explain: `${n} 곱하기 ${n - 3}을 2로 나누면 ${(n * (n - 3)) / 2}이다.`,
+    speak(answer) {
+      const raw = n * (n - 3)
+      return {
+        setup: [`${n}각형의 대각선 개수를 세자.`],
+        idea: ['한 꼭짓점에서 이웃을 뺀 만큼 나가고, 양 끝에서 두 번 세니까 2로 나눠.'],
+        calc: [`${sayNumber(n)} 곱하기 ${sayNumber(n - 3)}는 ${ya(raw)}.`, `${sayNumber(raw)} 나누기 2는 ${ya(answer)}.`],
+        answer: `대각선은 ${ya(answer)}.`,
+        tip: '대각선은 이웃하지 않은 꼭짓점을 이어.',
+        calcMarks: [String(raw)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -536,13 +742,19 @@ function polyExt(rng, level, ctx) {
     typeName: '정다각형의 외각',
     formula: `(360)/(${n})`,
     params: { n },
-    mid: 360,
     prompt: `정${n}각형의 한 외각은 몇 도인가?`,
-    scene: '정다각형의 외각은 모두 같다.',
-    idea: '외각의 합은 360도이므로 꼭짓점 수로 나눈다.',
-    step: '외각의 합은',
-    explain: `360도를 ${n}으로 나눈다.`,
-    tip: '외각 하나의 크기는 변의 수가 많을수록 작아진다.',
+    explain: `360 나누기 ${n}은 ${360 / n}이다.`,
+    speak(answer) {
+      return {
+        setup: [`정${n}각형의 외각 하나를 구하자.`],
+        idea: ['외각의 합은 360도이고, 정다각형은 외각이 모두 같아.'],
+        calc: [`360 나누기 ${sayNumber(n)}는 ${ya(answer)}.`],
+        answer: `한 외각은 ${ya(answer)}.`,
+        tip: '변이 많아질수록 외각 하나는 작아져.',
+        calcMarks: ['360'],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -555,13 +767,20 @@ function boxVol(rng, level, ctx) {
     typeName: '직육면체의 부피',
     formula: `(${a})*(${b})*(${c})`,
     params: { a, b, c },
-    mid: a * b,
     prompt: `가로 ${a}, 세로 ${b}, 높이 ${c}인 직육면체의 부피는?`,
-    scene: '직육면체의 부피를 세 모서리로 구한다.',
-    idea: '부피는 가로, 세로, 높이를 곱한 값이다.',
-    step: '밑넓이는',
-    explain: `${a} × ${b} × ${c}이다.`,
-    tip: '단위는 길이 단위를 세 번 곱한 부피 단위이다.',
+    explain: `${a} 곱하기 ${b} 곱하기 ${c}는 ${a * b * c}이다.`,
+    speak(answer) {
+      const base = a * b
+      return {
+        setup: [`가로 ${a}, 세로 ${b}, 높이 ${c}인 직육면체야.`],
+        idea: ['부피는 가로, 세로, 높이를 차례로 곱하면 돼.'],
+        calc: [`밑넓이는 ${sayNumber(a)} 곱하기 ${sayNumber(b)}라서 ${ya(base)}.`, `높이를 곱하면 ${ya(answer)}.`],
+        answer: `부피는 ${ya(answer)}.`,
+        tip: '세 모서리를 곱하면 부피가 나와.',
+        calcMarks: [String(base)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -574,13 +793,23 @@ function boxFace(rng, level, ctx) {
     typeName: '직육면체의 겉넓이',
     formula: `2*((${a})*(${b})+(${b})*(${c})+(${c})*(${a}))`,
     params: { a, b, c },
-    mid: a * b + b * c + c * a,
     prompt: `가로 ${a}, 세로 ${b}, 높이 ${c}인 직육면체의 겉넓이는?`,
-    scene: '직육면체에서 서로 다른 세 면의 넓이를 구한다.',
-    idea: '마주 보는 면이 두 장씩이므로 세 면의 합에 2를 곱한다.',
-    step: '서로 다른 세 면의 합은',
-    explain: `세 면의 넓이를 더해 2배 한다.`,
-    tip: '정육면체이면 한 면의 6배이다.',
+    explain: `세 면 ${a * b}, ${b * c}, ${c * a}를 더해 2배 하면 ${2 * (a * b + b * c + c * a)}이다.`,
+    speak(answer) {
+      const faces = a * b + b * c + c * a
+      return {
+        setup: [`가로 ${a}, 세로 ${b}, 높이 ${c}인 직육면체의 겉넓이를 구하자.`],
+        idea: ['서로 다른 세 면을 구한 뒤, 마주 보는 면이 두 장씩이니까 2를 곱해.'],
+        calc: [
+          `세 면은 ${a * b}, ${b * c}, ${c * a}이고 합은 ${ya(faces)}.`,
+          `2를 곱하면 ${ya(answer)}.`,
+        ],
+        answer: `겉넓이는 ${ya(answer)}.`,
+        tip: '정육면체이면 한 면의 6배야.',
+        calcMarks: [String(faces)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -591,13 +820,20 @@ function cubeVol(rng, level, ctx) {
     typeName: '정육면체의 부피',
     formula: `(${a})*(${a})*(${a})`,
     params: { a },
-    mid: a * a,
     prompt: `한 모서리가 ${a}인 정육면체의 부피는?`,
-    scene: '정육면체는 세 모서리가 같다.',
-    idea: '부피는 모서리를 세 번 곱한 값이다.',
-    step: '한 면의 넓이는',
-    explain: `${a}를 세 번 곱한다.`,
-    tip: '모서리를 알면 겉넓이도 한 면의 6배로 구할 수 있다.',
+    explain: `${a}를 세 번 곱하면 ${a * a * a}이다.`,
+    speak(answer) {
+      const face = a * a
+      return {
+        setup: [`한 모서리가 ${sayNumber(a)}인 정육면체야.`],
+        idea: ['세 모서리가 같으니 같은 수를 세 번 곱하면 돼.'],
+        calc: [`한 면의 넓이는 ${sayNumber(a)} 곱하기 ${sayNumber(a)}라서 ${ya(face)}.`, `한 번 더 곱하면 ${ya(answer)}.`],
+        answer: `부피는 ${ya(answer)}.`,
+        tip: '겉넓이는 그 한 면에 6을 곱하면 돼.',
+        calcMarks: [String(face)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -614,13 +850,21 @@ function dataMean(rng, level, ctx) {
     typeName: '평균',
     formula: `((${a})+(${b})+(${c})+(${d}))/4`,
     params: { a, b, c, d },
-    mid: a + b,
     prompt: `자료 ${a}, ${b}, ${c}, ${d}의 평균은?`,
-    scene: '자료의 평균을 구한다.',
-    idea: '모두 더한 뒤 자료의 개수로 나눈다.',
-    step: '처음 두 수의 합은',
-    explain: `네 수의 합을 4로 나눈다.`,
-    tip: '평균은 자료를 고르게 나눈 값이다.',
+    explain: `네 수의 합 ${a + b + c + d}를 4로 나누면 ${m}이다.`,
+    speak(answer) {
+      const total = a + b + c + d
+      const half = a + b
+      return {
+        setup: [`자료 ${sayNumber(a)}, ${sayNumber(b)}, ${sayNumber(c)}, ${sayNumber(d)}의 평균을 구하자.`],
+        idea: ['모두 더한 뒤 개수 4로 나누면 돼.'],
+        calc: [`${sayNumber(a)} 더하기 ${sayNumber(b)}는 ${ya(half)}.`, `네 수의 합 ${sayNumber(total)} 나누기 4는 ${ya(answer)}.`],
+        answer: `평균은 ${ya(answer)}.`,
+        tip: '평균은 자료를 고르게 나눈 값이야.',
+        calcMarks: [String(Math.abs(half)), String(Math.abs(total))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -636,13 +880,20 @@ function dataMedian(rng, level, ctx) {
     typeName: '중앙값',
     formula: `(${mid})+0`,
     params: { values, mid },
-    mid,
     prompt: `자료 ${values.join(', ')}의 중앙값은?`,
-    scene: '다섯 개의 자료에서 중앙에 오는 값을 찾는다.',
-    idea: '작은 순서로 늘어놓은 뒤 가운데 값을 읽는다.',
-    step: '가운데에 오는 값은',
-    explain: '다섯 개이면 세 번째 값이 중앙값이다.',
-    tip: '중앙값은 평균과 다를 수 있다.',
+    explain: `작은 순서로 놓으면 세 번째가 ${mid}이다.`,
+    speak(answer) {
+      const sorted = [...values].sort((left, right) => left - right)
+      return {
+        setup: [`다섯 수 ${values.map((value) => sayNumber(value)).join(', ')}의 중앙값을 찾자.`],
+        idea: ['작은 순서로 늘어놓고 한가운데를 읽으면 돼.'],
+        calc: [`작은 순서는 ${sorted.map((value) => sayNumber(value)).join(', ')}이고, 세 번째는 ${ya(answer)}.`],
+        answer: `중앙값은 ${ya(answer)}.`,
+        tip: '중앙값은 평균이랑 다를 수 있어.',
+        calcMarks: [String(Math.abs(answer))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -656,13 +907,19 @@ function dataRange(rng, level, ctx) {
     typeName: '범위',
     formula: `(${hi})-(${lo})`,
     params: { lo, hi, extra },
-    mid: hi,
     prompt: `자료 ${lo}, ${extra}, ${hi}의 범위는?`,
-    scene: '자료의 최댓값과 최솟값의 차이를 구한다.',
-    idea: '범위는 최댓값에서 최솟값을 뺀 값이다.',
-    step: '최댓값은',
-    explain: `${hi}에서 ${lo}를 뺀다.`,
-    tip: '범위가 크면 자료가 더 넓게 퍼져 있다.',
+    explain: `${hi}에서 ${lo}를 빼면 ${hi - lo}이다.`,
+    speak(answer) {
+      return {
+        setup: [`자료 ${sayNumber(lo)}, ${sayNumber(extra)}, ${sayNumber(hi)}에서 범위를 구하자.`],
+        idea: ['최댓값에서 최솟값을 빼면 돼.'],
+        calc: [`최댓값은 ${ya(hi)}, 최솟값은 ${ya(lo)}.`, `${sayNumber(hi)} 빼기 ${sayNumber(lo)}는 ${ya(answer)}.`],
+        answer: `범위는 ${ya(answer)}.`,
+        tip: '범위가 크면 자료가 더 넓게 퍼져 있어.',
+        calcMarks: [String(Math.abs(hi))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -674,14 +931,19 @@ function sqrtValue(rng, level, ctx) {
     typeName: '제곱근',
     formula: `(${n})+0`,
     params: { n, radicand },
-    mid: radicand,
     prompt: `${radicand}의 양의 제곱근은?`,
-    tex: `\\sqrt{${radicand}}`,
-    scene: `양의 제곱근 루트 ${radicand}의 값을 구한다.`,
-    idea: `[[root:${radicand}]]는 제곱하면 이 수가 되는 양수이다.`,
-    step: '제곱하면 되는 수는 제곱 자체가',
     explain: `${n}의 제곱은 ${radicand}이다.`,
-    tip: '양의 제곱근은 하나만 고른다.',
+    speak(answer) {
+      return {
+        setup: [`루트${radicand}의 양의 값을 구하자.`],
+        idea: ['같은 수를 두 번 곱해 이 값이 되는 양수를 찾으면 돼.'],
+        calc: [`${sayNumber(n)}의제곱은 ${ya(radicand)}.`, `그래서 양의 제곱근은 ${ya(answer)}.`],
+        answer: `양의 제곱근은 ${ya(answer)}.`,
+        tip: '음수 제곱근은 부호만 반대야.',
+        calcMarks: [String(radicand)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -692,14 +954,19 @@ function sqrtSquare(rng, level, ctx) {
     typeName: '제곱',
     formula: `(${n})*(${n})`,
     params: { n },
-    mid: n,
     prompt: `${n}의 제곱은?`,
-    tex: `${n}^{2}`,
-    scene: '수를 두 번 곱해 제곱을 구한다.',
-    idea: '제곱은 그 수를 한 번 더 곱한 값이다.',
-    step: '곱하는 수는',
-    explain: `${n} × ${n}이다.`,
-    tip: '제곱근을 제곱하면 원래 수가 된다.',
+    explain: `${n} 곱하기 ${n}은 ${n * n}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${sayNumber(n)}의제곱을 구하자.`],
+        idea: ['제곱은 그 수를 한 번 더 곱한 값이야.'],
+        calc: [`${sayNumber(n)} 곱하기 ${sayNumber(n)}는 ${ya(answer)}.`],
+        answer: `제곱은 ${ya(answer)}.`,
+        tip: '제곱근을 다시 제곱하면 원래 수가 돌아와.',
+        calcMarks: [String(Math.abs(n))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -710,14 +977,19 @@ function sqrtBetween(rng, level, ctx) {
     typeName: '제곱하여 만들기',
     formula: `(${n})*(${n})`,
     params: { n, radicand: n * n },
-    mid: n,
     prompt: `어떤 양의 정수를 제곱하면 ${n * n}이다. 그 정수는?`,
-    tex: `n^{2}=${n * n}`,
-    scene: '제곱이 주어진 정수를 찾는다.',
-    idea: '일의 자리부터 어떤 수의 제곱인지 본다.',
-    step: '그 수는',
-    explain: `${n} × ${n} = ${n * n}이다.`,
-    tip: '완전제곱수는 제곱근이 정수인 수이다.',
+    explain: `${n}의 제곱이 ${n * n}이다.`,
+    speak(answer) {
+      return {
+        setup: [`제곱이 ${sayNumber(n * n)}인 양의 정수를 찾자.`],
+        idea: ['일의 자리부터 어떤 수의 제곱인지 보면 돼.'],
+        calc: [`${sayNumber(n)}의제곱은 ${ya(n * n)}.`],
+        answer: `그 정수는 ${ya(answer)}.`,
+        tip: '완전제곱수는 제곱근이 정수인 수야.',
+        calcMarks: [String(n * n)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -729,14 +1001,19 @@ function radMul(rng, level, ctx) {
     typeName: '근호의 곱',
     formula: `(${p})*(${q})`,
     params: { p, q },
-    mid: p,
     prompt: `√${p * p} × √${q * q}의 값은?`,
-    tex: `\\sqrt{${p * p}}\\times\\sqrt{${q * q}}`,
-    scene: '두 제곱근의 곱을 하나의 수로 만든다.',
-    idea: '각각의 제곱근을 먼저 구한 뒤 곱한다.',
-    step: '첫 제곱근은',
-    explain: `${p} × ${q}이다.`,
-    tip: '근호 안을 곱한 뒤 제곱근을 구해도 같다.',
+    explain: `${p} 곱하기 ${q}는 ${p * q}이다.`,
+    speak(answer) {
+      return {
+        setup: [`루트${p * p} 곱하기 루트${q * q}를 계산하자.`],
+        idea: ['각각의 제곱근을 먼저 구한 뒤 곱하면 돼.'],
+        calc: [`루트${p * p}는 ${ya(p)}.`, `${sayNumber(p)} 곱하기 ${sayNumber(q)}는 ${ya(answer)}.`],
+        answer: `곱은 ${ya(answer)}.`,
+        tip: '근호 안을 먼저 곱한 뒤 제곱근을 구해도 같아.',
+        calcMarks: [String(p)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -748,14 +1025,19 @@ function radAdd(rng, level, ctx) {
     typeName: '근호의 덧셈',
     formula: `(${c1})+(${c2})`,
     params: { c1, c2 },
-    mid: c1,
     prompt: `${c1}√3 + ${c2}√3에서 √3의 계수는?`,
-    tex: `${c1}\\sqrt{3}+${c2}\\sqrt{3}`,
-    scene: '같은 근호끼리 계수를 더한다.',
-    idea: '√3이 공통이므로 앞의 수만 더한다.',
-    step: '첫 계수는',
-    explain: `${c1}과 ${c2}를 더한다.`,
-    tip: '근호 안이 다르면 그냥 더할 수 없다.',
+    explain: `${c1}과 ${c2}를 더하면 ${c1 + c2}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${c1} 루트3 더하기 ${c2} 루트3의 계수를 구하자.`],
+        idea: ['루트3이 같으니 앞의 수만 더하면 돼.'],
+        calc: [`${sayNumber(c1)} 더하기 ${sayNumber(c2)}는 ${ya(answer)}.`],
+        answer: `루트3의 계수는 ${ya(answer)}.`,
+        tip: '근호 안이 다르면 그냥 더하지 마.',
+        calcMarks: [String(c1)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -768,14 +1050,20 @@ function radQuot(rng, level, ctx) {
     typeName: '근호의 나눗셈',
     formula: `(${k})+0`,
     params: { k, b, inside, n: k, radicand: k * k },
-    mid: inside,
-    prompt: `√(${inside} ÷ ${b})의 값은?`,
-    tex: `\\sqrt{${inside}\\div ${b}}`,
-    scene: '나눗셈이 들어 있는 제곱근을 간단히 한다.',
-    idea: '근호 안을 먼저 나눈 뒤 제곱근을 구한다.',
-    step: '나누기 전의 수는',
-    explain: `${inside} ÷ ${b} = ${k * k}이고, 제곱근은 ${k}이다.`,
-    tip: '나눈 결과가 완전제곱수이면 근호가 사라진다.',
+    prompt: `√${inside} ÷ √${b}가 아니라, ${inside}을 ${b}로 나눈 뒤의 제곱근은?`,
+    explain: `${inside} 나누기 ${b}는 ${k * k}이고, 제곱근은 ${k}이다.`,
+    speak(answer) {
+      const insideSq = k * k
+      return {
+        setup: [`루트 안에 ${inside} 나누기 ${b}가 있어.`],
+        idea: ['근호 안을 먼저 나눈 뒤 제곱근을 구하면 돼.'],
+        calc: [`${sayNumber(inside)} 나누기 ${sayNumber(b)}는 ${ya(insideSq)}.`, `루트${insideSq}는 ${ya(answer)}.`],
+        answer: `값은 ${ya(answer)}.`,
+        tip: '나눈 결과가 완전제곱수이면 루트가 사라져.',
+        calcMarks: [String(insideSq)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -787,14 +1075,19 @@ function facSum(rng, level, ctx) {
     typeName: '두 수의 합',
     formula: `(${a})+(${b})`,
     params: { a, b },
-    mid: a,
-    prompt: `(x + (${a}))(x + (${b}))를 전개했을 때 x의 계수는?`,
-    tex: `(x+(${a}))(x+(${b}))`,
-    scene: '두 일차식의 곱에서 엑스 항을 찾는다.',
-    idea: 'x의 계수는 두 상수항의 합이다.',
-    step: '한 상수항은',
-    explain: `${a}와 ${b}를 더한다.`,
-    tip: '상수항은 두 수의 곱이다.',
+    prompt: `(${showXPlus(a)})(${showXPlus(b)})를 전개했을 때 x의 계수는?`,
+    explain: `x의 계수는 ${a}와 ${b}의 합 ${a + b}이다.`,
+    speak(answer) {
+      return {
+        setup: [`엑스 ${a < 0 ? '빼기' : '더하기'} ${Math.abs(a)}, 엑스 ${b < 0 ? '빼기' : '더하기'} ${Math.abs(b)}를 곱하자.`],
+        idea: ['엑스 계수는 두 상수항을 더한 값이야.'],
+        calc: [`${sayNumber(a)} 더하기 ${sayNumber(b)}는 ${ya(answer)}.`],
+        answer: `엑스 계수는 ${ya(answer)}.`,
+        tip: '상수항은 두 수를 곱한 값이야.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -806,14 +1099,19 @@ function facProd(rng, level, ctx) {
     typeName: '상수항',
     formula: `(${a})*(${b})`,
     params: { a, b },
-    mid: a,
-    prompt: `(x + (${a}))(x + (${b}))의 상수항은?`,
-    tex: `(x+(${a}))(x+(${b}))`,
-    scene: '전개한 이차식의 상수항을 구한다.',
-    idea: '상수항은 두 상수끼리의 곱이다.',
-    step: '한 수는',
-    explain: `${a} × ${b}이다.`,
-    tip: '인수분해할 때는 합과 곱을 함께 본다.',
+    prompt: `(${showXPlus(a)})(${showXPlus(b)})의 상수항은?`,
+    explain: `상수항은 ${a} 곱하기 ${b}인 ${a * b}이다.`,
+    speak(answer) {
+      return {
+        setup: [`엑스 ${a < 0 ? '빼기' : '더하기'} ${Math.abs(a)}와 엑스 ${b < 0 ? '빼기' : '더하기'} ${Math.abs(b)}의 상수항을 구하자.`],
+        idea: ['상수항은 두 상수끼리 곱한 값이야.'],
+        calc: [`${sayNumber(a)} 곱하기 ${sayNumber(b)}는 ${ya(answer)}.`],
+        answer: `상수항은 ${ya(answer)}.`,
+        tip: '인수분해할 때는 합이랑 곱을 같이 봐.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -825,14 +1123,21 @@ function facDiff(rng, level, ctx) {
     typeName: '합차공식',
     formula: `(${a})*(${a})-(${b})*(${b})`,
     params: { a, b },
-    mid: a * a,
     prompt: `${a}의 제곱에서 ${b}의 제곱을 뺀 값은?`,
-    tex: `${a}^{2}-${b}^{2}`,
-    scene: '두 제곱의 차를 계산한다.',
-    idea: '합차공식으로 (a-b)(a+b)를 써도 된다.',
-    step: '앞 수의 제곱은',
-    explain: `${a * a}에서 ${b * b}를 뺀다.`,
-    tip: '제곱의 차는 합과 차의 곱이다.',
+    explain: `${a * a}에서 ${b * b}를 빼면 ${a * a - b * b}이다.`,
+    speak(answer) {
+      const first = a * a
+      const second = b * b
+      return {
+        setup: [`${sayNumber(a)}의제곱에서 ${sayNumber(b)}의제곱을 빼자.`],
+        idea: ['각 제곱을 구한 뒤 빼면 돼. 합과 차의 곱으로도 같아.'],
+        calc: [`${sayNumber(a)}의제곱은 ${ya(first)}.`, `${sayNumber(first)} 빼기 ${sayNumber(second)}는 ${ya(answer)}.`],
+        answer: `차는 ${ya(answer)}.`,
+        tip: '제곱의 차는 합과 차의 곱이야.',
+        calcMarks: [String(first)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -844,14 +1149,19 @@ function quadSum(rng, level, ctx) {
     typeName: '두 근의 합',
     formula: `(${p})+(${q})`,
     params: { p, q },
-    mid: p,
-    prompt: `(x - (${p}))(x - (${q})) = 0의 두 근의 합은?`,
-    tex: `(x-(${p}))(x-(${q}))=0`,
-    scene: '이차방정식의 두 근을 더한다.',
-    idea: '곱이 0이면 각 인수가 0인 값이 근이다.',
-    step: '한 근은',
-    explain: `${p}와 ${q}를 더한다.`,
-    tip: '근과 계수의 관계에서 합은 x 계수에 마이너스를 붙인 값이다.',
+    prompt: `(${showXPlus(-p)})(${showXPlus(-q)}) = 0의 두 근의 합은?`,
+    explain: `두 근 ${p}와 ${q}의 합은 ${p + q}이다.`,
+    speak(answer) {
+      return {
+        setup: [`엑스에서 ${eul(p)} 뺀 식과, 엑스에서 ${eul(q)} 뺀 식의 곱이 0이야.`],
+        idea: ['곱이 0이면 각 인수가 0이 되는 값이 근이야.'],
+        calc: [`한 근은 ${ya(p)}.`, `${sayNumber(p)} 더하기 ${sayNumber(q)}는 ${ya(answer)}.`],
+        answer: `두 근의 합은 ${ya(answer)}.`,
+        tip: '엑스제곱의 계수가 1이면 합은 엑스 계수에 마이너스를 붙인 값이야.',
+        calcMarks: [String(Math.abs(p))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -863,14 +1173,19 @@ function quadProd(rng, level, ctx) {
     typeName: '두 근의 곱',
     formula: `(${p})*(${q})`,
     params: { p, q },
-    mid: p,
-    prompt: `(x - (${p}))(x - (${q})) = 0의 두 근의 곱은?`,
-    tex: `(x-(${p}))(x-(${q}))=0`,
-    scene: '이차방정식의 두 근을 곱한다.',
-    idea: '각 인수를 0으로 만드는 수가 근이다.',
-    step: '한 근은',
-    explain: `${p} × ${q}이다.`,
-    tip: 'x^2의 계수가 1이면 두 근의 곱은 상수항이다.',
+    prompt: `(${showXPlus(-p)})(${showXPlus(-q)}) = 0의 두 근의 곱은?`,
+    explain: `${p} 곱하기 ${q}는 ${p * q}이다.`,
+    speak(answer) {
+      return {
+        setup: [`두 근은 ${sayNumber(p)}이랑 ${sayNumber(q)}야.`],
+        idea: ['각 인수를 0으로 만드는 수가 근이야.'],
+        calc: [`${sayNumber(p)} 곱하기 ${sayNumber(q)}는 ${ya(answer)}.`],
+        answer: `두 근의 곱은 ${ya(answer)}.`,
+        tip: '엑스제곱의 계수가 1이면 곱은 상수항이야.',
+        calcMarks: [String(Math.abs(p))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -881,14 +1196,19 @@ function quadRoot(rng, level, ctx) {
     typeName: '제곱이 같은 방정식',
     formula: `(${n})+0`,
     params: { n, radicand: n * n },
-    mid: n * n,
     prompt: `x의 제곱 = ${n * n}일 때 양의 근은?`,
-    tex: `x^{2}=${n * n}`,
-    scene: '제곱이 완전제곱수인 이차방정식을 푼다.',
-    idea: '양변의 양의 제곱근을 구한다.',
-    step: '우변은',
-    explain: `${n}의 제곱이 ${n * n}이다.`,
-    tip: '음수 근은 부호만 반대이다.',
+    explain: `${n}의 제곱이 ${n * n}이므로 양의 근은 ${n}이다.`,
+    speak(answer) {
+      return {
+        setup: [`엑스제곱은 ${ya(n * n)}.`],
+        idea: ['양변의 양의 제곱근을 구하면 돼.'],
+        calc: [`${sayNumber(n)}의제곱은 ${ya(n * n)}.`],
+        answer: `양의 근은 ${ya(answer)}.`,
+        tip: '음수 근은 부호만 반대야.',
+        calcMarks: [String(n * n)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -902,14 +1222,26 @@ function fnValue(rng, level, ctx) {
     typeName: '이차함수의 함숫값',
     formula: `(${a})*(${t})*(${t})+(${b})*(${t})+(${c})`,
     params: { a, b, c, t },
-    mid: a * t * t,
-    prompt: `y = ${a}x의 제곱 + (${b})x + (${c})에서 x = ${t}일 때 y의 값은?`,
-    tex: `y=${a}x^{2}+(${b})x+(${c})`,
-    scene: '이차함수에 엑스 값을 대입한다.',
-    idea: '제곱을 먼저 계산하고 일차항과 상수항을 더한다.',
-    step: '엑스 제곱 항의 값은',
-    explain: `${a} × ${t}의 제곱에 나머지 항을 더한다.`,
-    tip: 'x가 0이면 y는 상수항이다.',
+    prompt: `y = ${a}x의 제곱 ${b < 0 ? '-' : '+'} ${Math.abs(b)}x ${c < 0 ? '-' : '+'} ${Math.abs(c)}에서 x = ${t}일 때 y의 값은?`,
+    explain: `${a} 곱하기 ${t}의 제곱에 ${b} 곱하기 ${t}와 ${c}를 더하면 ${a * t * t + b * t + c}이다.`,
+    speak(answer) {
+      const square = t * t
+      const first = a * square
+      const second = b * t
+      return {
+        setup: [`이차함수에 엑스 ${eul(t)} 넣자.`],
+        idea: ['제곱을 먼저 구하고, 일차항이랑 상수항을 더하면 돼.'],
+        calc: [
+          `${sayNumber(t)}의제곱은 ${ya(square)}.`,
+          `${coefX(a)} 곱하기 그 제곱은 ${ya(first)}.`,
+          `일차항 ${sayNumber(second)}와 상수 ${sayNumber(c)}를 더하면 ${ya(answer)}.`,
+        ],
+        answer: `와이는 ${ya(answer)}.`,
+        tip: '엑스가 0이면 와이는 상수항만 남아.',
+        calcMarks: [String(Math.abs(square)), String(Math.abs(first))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -923,14 +1255,20 @@ function fnAxis(rng, level, ctx) {
     typeName: '축의 방정식',
     formula: `(0-(${b}))/(2*(${coef}))`,
     params: { a: coef, b, h },
-    mid: b,
-    prompt: `y = ${coef}x의 제곱 + (${b})x의 축은 x = □이다. □에 들어갈 수는?`,
-    tex: `y=${coef}x^{2}+(${b})x`,
-    scene: '이차함수 그래프의 축을 구한다.',
-    idea: '축의 x좌표는 x 계수를 2a로 나눈 뒤 부호를 바꾼 값이다.',
-    step: 'x의 계수는',
-    explain: `-(${b}) ÷ ${2 * coef}이다.`,
-    tip: 'y = a(x-p)의 제곱 + q이면 축은 x = p이다.',
+    prompt: `y = ${showLin(coef, 0).replace('x', 'x의 제곱')} ${b < 0 ? '-' : '+'} ${Math.abs(b)}x의 축은 x = □이다. □에 들어갈 수는?`,
+    explain: `x 계수 ${b}를 ${2 * coef}로 나누고 부호를 바꾸면 ${h}이다.`,
+    speak(answer) {
+      const denom = 2 * coef
+      return {
+        setup: [`${coefX(coef)}제곱에 ${speakAxB(b, 0)}가 더해진 이차함수야.`],
+        idea: ['축은 엑스 계수를 2에이로 나눈 뒤 부호를 바꾼 곳이야.'],
+        calc: [`엑스 계수는 ${ya(b)}.`, `${sayNumber(b)}를 ${euro(denom)} 나누고 부호를 바꾸면 ${ya(answer)}.`],
+        answer: `축의 엑스는 ${ya(answer)}.`,
+        tip: '완전제곱식으로 고치면 축이 바로 보여.',
+        calcMarks: [String(Math.abs(b))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -943,14 +1281,21 @@ function fnDisc(rng, level, ctx) {
     typeName: '판별식',
     formula: `(${b})*(${b})-4*(${a})*(${c})`,
     params: { a, b, c },
-    mid: b * b,
-    prompt: `${a}x의 제곱 + (${b})x + (${c}) = 0의 판별식 값은?`,
-    tex: `${a}x^{2}+(${b})x+(${c})=0`,
-    scene: '이차방정식의 판별식을 계산한다.',
-    idea: '판별식은 b의 제곱에서 4ac를 뺀 값이다.',
-    step: 'b의 제곱은',
-    explain: `${b * b}에서 4 × ${a} × ${c}를 뺀다.`,
-    tip: '판별식이 양수이면 서로 다른 두 실근이다.',
+    prompt: `${showLin(a, 0)}의 제곱 ${b < 0 ? '-' : '+'} ${Math.abs(b)}x ${c < 0 ? '-' : '+'} ${Math.abs(c)} = 0의 판별식 값은?`.replace('x의 제곱', 'x의 제곱'),
+    explain: `${b}의 제곱 ${b * b}에서 4 곱하기 ${a} 곱하기 ${c}를 빼면 ${b * b - 4 * a * c}이다.`,
+    speak(answer) {
+      const square = b * b
+      const product = 4 * a * c
+      return {
+        setup: [`${coefX(a)}제곱, 엑스 계수 ${sayNumber(b)}, 상수 ${sayNumber(c)}인 이차방정식이야.`],
+        idea: ['판별식은 엑스 계수의 제곱에서 4에이씨를 뺀 값이야.'],
+        calc: [`${sayNumber(b)}의제곱은 ${ya(square)}.`, `4 곱하기 ${sayNumber(a)} 곱하기 ${sayNumber(c)}는 ${ya(product)}.`, `${sayNumber(square)} 빼기 ${sayNumber(product)}는 ${ya(answer)}.`],
+        answer: `판별식은 ${ya(answer)}.`,
+        tip: '판별식이 양수이면 서로 다른 두 실근이야.',
+        calcMarks: [String(Math.abs(square)), String(Math.abs(product))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -962,13 +1307,19 @@ function trigSin(rng, level, ctx) {
     typeName: '사인 30도',
     formula: `(${hyp})/2`,
     params: { hyp },
-    mid: hyp,
     prompt: `빗변이 ${hyp}이고 한 예각이 30도인 직각삼각형에서 30도 맞은편 변의 길이는?`,
-    scene: '직각삼각형에서 sin 30도로 맞은편 변을 구한다.',
-    idea: '30도의 사인은 2분의 1이므로 빗변의 절반이다.',
-    step: '빗변의 길이는',
-    explain: `${hyp}의 절반이다.`,
-    tip: '30도의 맞은편 변은 빗변의 절반이다.',
+    explain: `${hyp}의 절반은 ${hyp / 2}이다.`,
+    speak(answer) {
+      return {
+        setup: [`빗변이 ${sayNumber(hyp)}이고, 한 예각이 30도야.`],
+        idea: ['사인 30도는 2분의 1이라서, 맞은편 변은 빗변의 절반이야.'],
+        calc: [`${sayNumber(hyp)} 나누기 2는 ${ya(answer)}.`],
+        answer: `맞은편 변은 ${ya(answer)}.`,
+        tip: '30도 맞은편 변은 빗변의 절반이야.',
+        calcMarks: [String(hyp)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -979,13 +1330,19 @@ function trigTan(rng, level, ctx) {
     typeName: '탄젠트 45도',
     formula: `(${adj})+0`,
     params: { adj },
-    mid: adj,
     prompt: `한 예각이 45도인 직각삼각형에서 그 각의 이웃변이 ${adj}일 때 맞은편 변의 길이는?`,
-    scene: '직각삼각형에서 tan 45도로 변의 길이를 구한다.',
-    idea: '45도의 탄젠트는 1이므로 두 변이 같다.',
-    step: '이웃변은',
-    explain: '맞은편 변도 같은 길이이다.',
-    tip: '45도이면 직각이등변삼각형이다.',
+    explain: `탄젠트 45도는 1이므로 맞은편 변도 ${adj}이다.`,
+    speak(answer) {
+      return {
+        setup: [`45도의 이웃변이 ${ya(adj)}.`],
+        idea: ['탄젠트 45도는 1이라서 맞은편 변이랑 이웃변이 같아.'],
+        calc: [`이웃변 ${sayNumber(adj)}와 같은 길이는 ${ya(answer)}.`],
+        answer: `맞은편 변은 ${ya(answer)}.`,
+        tip: '45도면 직각이등변삼각형이야.',
+        calcMarks: [String(adj)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -999,13 +1356,21 @@ function trig345(rng, level, ctx) {
     typeName: '삼각비의 빗변',
     formula: `(${legA})*(${legA})+(${legB})*(${legB})`,
     params: { legA, legB, hyp },
-    mid: legA * legA,
     prompt: `직각을 낀 두 변이 ${legA}, ${legB}일 때 빗변의 제곱은?`,
-    scene: 'cos 없이 변의 제곱으로 빗변을 구한다.',
-    idea: '직각삼각형에서는 두 변의 제곱의 합이 빗변의 제곱이다.',
-    step: '한 변의 제곱은',
-    explain: `${legA}의 제곱과 ${legB}의 제곱을 더한다.`,
-    tip: '3, 4, 5를 같은 수로 곱해도 직각삼각형이다.',
+    explain: `${legA * legA}과 ${legB * legB}를 더하면 ${legA * legA + legB * legB}이다.`,
+    speak(answer) {
+      const first = legA * legA
+      const second = legB * legB
+      return {
+        setup: [`직각을 낀 두 변은 ${sayNumber(legA)}이랑 ${sayNumber(legB)}야.`],
+        idea: ['직각삼각형에서는 두 변의 제곱을 더하면 빗변의 제곱이야.'],
+        calc: [`${sayNumber(legA)}의제곱은 ${ya(first)}.`, `${sayNumber(first)} 더하기 ${sayNumber(second)}는 ${ya(answer)}.`],
+        answer: `빗변의 제곱은 ${ya(answer)}.`,
+        tip: '3, 4, 5에 같은 수를 곱해도 직각삼각형이야.',
+        calcMarks: [String(first)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1017,13 +1382,19 @@ function circleInscribed(rng, level, ctx) {
     typeName: '원주각',
     formula: `(${central})/2`,
     params: { central },
-    mid: central,
     prompt: `같은 호에 대한 중심각이 ${central}도일 때 원주각은 몇 도인가?`,
-    scene: '같은 호를 보는 원주각과 중심각을 비교한다.',
-    idea: '원주각은 중심각의 절반이다.',
-    step: '중심각은',
-    explain: `${central}도의 절반이다.`,
-    tip: '같은 호에 대한 원주각끼리는 크기가 같다.',
+    explain: `${central}의 절반은 ${central / 2}이다.`,
+    speak(answer) {
+      return {
+        setup: [`같은 호를 보는 중심각이 ${ya(central)}.`],
+        idea: ['원주각은 중심각의 절반이야.'],
+        calc: [`${sayNumber(central)} 나누기 2는 ${ya(answer)}.`],
+        answer: `원주각은 ${ya(answer)}.`,
+        tip: '같은 호의 원주각끼리는 크기가 같아.',
+        calcMarks: [String(central)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1034,13 +1405,19 @@ function circleSemi(rng, level, ctx) {
     typeName: '반원의 각',
     formula: `(90)-(${a})`,
     params: { a },
-    mid: 90,
     prompt: `반원 위의 각이 90도인 삼각형에서 한 예각이 ${a}도일 때 다른 예각은 몇 도인가?`,
-    scene: '지름을 한 변으로 하는 원주각은 직각이다.',
-    idea: '직각삼각형의 두 예각의 합은 90도이다.',
-    step: '직각은',
-    explain: `90도에서 ${a}도를 뺀다.`,
-    tip: '지름에 대한 원주각은 항상 90도이다.',
+    explain: `90에서 ${a}를 빼면 ${90 - a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`지름을 한 변으로 해서 원주각이 90도이고, 한 예각이 ${ya(a)}.`],
+        idea: ['직각삼각형의 두 예각을 더하면 90도야.'],
+        calc: [`90 빼기 ${sayNumber(a)}는 ${ya(answer)}.`],
+        answer: `다른 예각은 ${ya(answer)}.`,
+        tip: '지름에 대한 원주각은 항상 90도야.',
+        calcMarks: ['90'],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1051,13 +1428,19 @@ function circleTangent(rng, level, ctx) {
     typeName: '접선과 반지름',
     formula: `(90)-(${a})`,
     params: { a },
-    mid: 90,
     prompt: `접선과 반지름이 수직이고, 그 삼각형의 한 각이 ${a}도일 때 나머지 예각은 몇 도인가?`,
-    scene: '원에서 접선은 접점의 반지름과 수직이다.',
-    idea: '직각을 빼면 두 예각의 합이 90도이다.',
-    step: '접선과 반지름이 이루는 각은',
-    explain: `90도에서 ${a}도를 뺀다.`,
-    tip: '접선은 접점에서 반지름과 90도를 이룬다.',
+    explain: `90에서 ${a}를 빼면 ${90 - a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`접선과 반지름이 90도를 이루고, 다른 한 각이 ${ya(a)}.`],
+        idea: ['직각을 빼면 남은 두 예각의 합이 90도야.'],
+        calc: [`90 빼기 ${sayNumber(a)}는 ${ya(answer)}.`],
+        answer: `나머지 예각은 ${ya(answer)}.`,
+        tip: '접선은 접점에서 반지름과 90도야.',
+        calcMarks: ['90'],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1072,13 +1455,20 @@ function statMean(rng, level, ctx) {
     typeName: '대푯값 평균',
     formula: `((${a})+(${b})+(${c}))/3`,
     params: { a, b, c },
-    mid: a + b + c,
     prompt: `자료 ${a}, ${b}, ${c}의 평균은?`,
-    scene: '세 자료의 평균을 대푯값으로 구한다.',
-    idea: '합을 자료의 개수 3으로 나눈다.',
-    step: '세 수의 합은',
-    explain: `합을 3으로 나눈다.`,
-    tip: '평균은 극단적인 값의 영향을 받는다.',
+    explain: `합 ${a + b + c}를 3으로 나누면 ${m}이다.`,
+    speak(answer) {
+      const total = a + b + c
+      return {
+        setup: [`자료 ${sayNumber(a)}, ${sayNumber(b)}, ${sayNumber(c)}의 평균을 구하자.`],
+        idea: ['세 수를 더한 뒤 3으로 나누면 돼.'],
+        calc: [`${sayNumber(a)} 더하기 ${sayNumber(b)} 더하기 ${sayNumber(c)}는 ${ya(total)}.`, `${sayNumber(total)} 나누기 3은 ${ya(answer)}.`],
+        answer: `평균은 ${ya(answer)}.`,
+        tip: '아주 크거나 작은 값 하나가 평균을 끌어당겨.',
+        calcMarks: [String(Math.abs(total))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1091,13 +1481,19 @@ function statRange(rng, level, ctx) {
     typeName: '산포 범위',
     formula: `(${hi})-(${lo})`,
     params: { lo, hi },
-    mid: hi,
     prompt: `자료의 최댓값이 ${hi}이고 최솟값이 ${lo}일 때 범위는?`,
-    scene: '자료가 퍼진 정도를 범위로 본다.',
-    idea: '범위는 최댓값과 최솟값의 차이다.',
-    step: '최댓값은',
-    explain: `${hi}에서 ${lo}를 뺀다.`,
-    tip: '범위만으로는 가운데 값이 어떻게 모였는지 알기 어렵다.',
+    explain: `${hi}에서 ${lo}를 빼면 ${hi - lo}이다.`,
+    speak(answer) {
+      return {
+        setup: [`최댓값이 ${ya(hi)}, 최솟값이 ${ya(lo)}.`],
+        idea: ['범위는 최댓값에서 최솟값을 뺀 값이야.'],
+        calc: [`${sayNumber(hi)} 빼기 ${sayNumber(lo)}는 ${ya(answer)}.`],
+        answer: `범위는 ${ya(answer)}.`,
+        tip: '범위만 보면 가운데가 어떻게 모였는지는 몰라.',
+        calcMarks: [String(Math.abs(hi))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1109,13 +1505,19 @@ function statDev(rng, level, ctx) {
     typeName: '편차의 제곱',
     formula: `(${d})*(${d})`,
     params: { m, d },
-    mid: d,
     prompt: `평균이 ${m}인 자료에서 한 값이 ${m + d}일 때, 그 편차의 제곱은?`,
-    scene: '평균에서 떨어진 정도를 제곱한다.',
-    idea: '편차는 자료 값에서 평균을 뺀 수이다.',
-    step: '편차는',
-    explain: `${d}의 제곱이다.`,
-    tip: '편차의 합은 0이므로 제곱한 뒤 평균을 낸다.',
+    explain: `편차 ${d}의 제곱은 ${d * d}이다.`,
+    speak(answer) {
+      return {
+        setup: [`평균이 ${sayNumber(m)}이고, 한 값이 ${sayNumber(m + d)}야.`],
+        idea: ['편차는 자료 값에서 평균을 뺀 수야. 그 제곱을 구하자.'],
+        calc: [`${sayNumber(m + d)} 빼기 ${sayNumber(m)}는 ${ya(d)}.`, `${sayNumber(d)}의제곱은 ${ya(answer)}.`],
+        answer: `편차의 제곱은 ${ya(answer)}.`,
+        tip: '편차를 그냥 더하면 0이 되니까 제곱해서 봐.',
+        calcMarks: [String(d)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1129,14 +1531,19 @@ function polyAdd(rng, level, ctx) {
     typeName: '다항식의 덧셈',
     formula: `(${a})+(${c})`,
     params: { a, c, b, d },
-    mid: a,
-    prompt: `(${a}x + (${b})) + (${c}x + (${d}))에서 x의 계수는?`,
-    tex: `(${a}x+(${b}))+(${c}x+(${d}))`,
-    scene: '엑스 제곱이 있는 식처럼 동류항을 모아 더한다.',
-    idea: '차수가 같은 항의 계수만 더한다.',
-    step: '첫 계수는',
-    explain: `${a}와 ${c}를 더한다.`,
-    tip: '상수항도 따로 더한다.',
+    prompt: `(${showLin(a, b)}) + (${showLin(c, d)})에서 x의 계수는?`,
+    explain: `x의 계수는 ${a} 더하기 ${c}인 ${a + c}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${speakAxB(a, b)}에 ${speakAxB(c, d)}를 더하자.`],
+        idea: ['차수가 같은 항의 계수만 더하면 돼.'],
+        calc: [`엑스 계수 ${sayNumber(a)} 더하기 ${sayNumber(c)}는 ${ya(answer)}.`],
+        answer: `엑스 계수는 ${ya(answer)}.`,
+        tip: '상수항도 따로 더해.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1148,14 +1555,19 @@ function polyMul(rng, level, ctx) {
     typeName: '다항식의 곱',
     formula: `(${a})*(${b})`,
     params: { a, b },
-    mid: a,
-    prompt: `(x + (${a}))(x + (${b}))의 상수항은?`,
-    tex: `(x+(${a}))(x+(${b}))`,
-    scene: '두 다항식을 곱해 상수항을 구한다.',
-    idea: '상수항은 두 상수끼리 곱한 값이다.',
-    step: '한 상수는',
-    explain: `${a} × ${b}이다.`,
-    tip: 'x의 계수는 두 상수의 합이다.',
+    prompt: `(${showXPlus(a)})(${showXPlus(b)})의 상수항은?`,
+    explain: `${a} 곱하기 ${b}는 ${a * b}이다.`,
+    speak(answer) {
+      return {
+        setup: [`엑스 ${a < 0 ? '빼기' : '더하기'} ${Math.abs(a)}와 엑스 ${b < 0 ? '빼기' : '더하기'} ${Math.abs(b)}를 곱하자.`],
+        idea: ['상수항은 두 상수끼리 곱한 값이야.'],
+        calc: [`${sayNumber(a)} 곱하기 ${sayNumber(b)}는 ${ya(answer)}.`],
+        answer: `상수항은 ${ya(answer)}.`,
+        tip: '엑스 계수는 두 상수를 더한 값이야.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1167,13 +1579,19 @@ function polyDeg(rng, level, ctx) {
     typeName: '곱의 차수',
     formula: `(${d1})+(${d2})`,
     params: { d1, d2 },
-    mid: d1,
     prompt: `${d1}차식과 ${d2}차식을 곱하면 차수는?`,
-    scene: '두 다항식의 곱의 차수를 정한다.',
-    idea: '곱의 최고차항은 각 최고차항의 곱이므로 차수를 더한다.',
-    step: '한 차수는',
-    explain: `${d1}과 ${d2}를 더한다.`,
-    tip: '영다항식은 차수를 정하지 않는다.',
+    explain: `${d1}과 ${d2}를 더하면 ${d1 + d2}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${d1}차식이랑 ${d2}차식을 곱하자.`],
+        idea: ['최고차항끼리 곱하면 차수는 더한 값이 돼.'],
+        calc: [`${sayNumber(d1)} 더하기 ${sayNumber(d2)}는 ${ya(answer)}.`],
+        answer: `곱의 차수는 ${ya(answer)}.`,
+        tip: '영다항식은 차수를 정하지 않아.',
+        calcMarks: [String(d1)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1186,14 +1604,20 @@ function remLinear(rng, level, ctx) {
     typeName: '나머지정리',
     formula: `(${a})*(${c})+(${b})`,
     params: { a, b, c },
-    mid: a * c,
-    prompt: `f(x) = ${a}x + (${b})를 x - (${c})로 나눈 나머지는?`,
-    tex: `f(x)=${a}x+(${b})`,
-    scene: '일차식을 일차식으로 나눈 나머지를 구한다.',
-    idea: 'x - c로 나눈 나머지는 f(c)이다.',
-    step: '계수와 대입값을 곱하면',
-    explain: `${a} × ${c}에 ${b}를 더한다.`,
-    tip: '나머지정리는 조립제법의 마지막 수와 같다.',
+    prompt: `f(x) = ${showLin(a, b)}를 ${showXPlus(-c)}로 나눈 나머지는?`,
+    explain: `${a} 곱하기 ${c}에 ${b}를 더하면 ${a * c + b}이다.`,
+    speak(answer) {
+      const prod = a * c
+      return {
+        setup: [`${speakAxB(a, b)}를 엑스 빼기 ${sayNumber(c)}로 나눈 나머지를 구하자.`],
+        idea: ['엑스 빼기 그 수로 나눈 나머지는, 그 수를 넣은 함숫값이야.'],
+        calc: [`${coefX(a)} 곱하기 ${sayNumber(c)}는 ${ya(prod)}.`, `거기에 ${sayNumber(b)}를 더하면 ${ya(answer)}.`],
+        answer: `나머지는 ${ya(answer)}.`,
+        tip: '조립제법의 마지막 수가 이 나머지가 돼.',
+        calcMarks: [String(Math.abs(prod))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1206,14 +1630,24 @@ function remQuad(rng, level, ctx) {
     typeName: '이차식의 나머지',
     formula: `(${t})*(${t})+(${b})*(${t})+(${c})`,
     params: { b, c, t },
-    mid: t * t,
-    prompt: `f(x) = x의 제곱 + (${b})x + (${c})를 x - (${t})로 나눈 나머지는?`,
-    tex: `f(x)=x^{2}+(${b})x+(${c})`,
-    scene: '이차식을 x - t로 나눈 나머지를 구한다.',
-    idea: '나머지는 f(t) 하나이다.',
-    step: '대입값의 제곱은',
-    explain: `${t}의 제곱에 일차항과 상수항을 더한다.`,
-    tip: '나누는 식이 일차식이면 나머지는 상수이다.',
+    prompt: `f(x) = x의 제곱 ${b < 0 ? '-' : '+'} ${Math.abs(b)}x ${c < 0 ? '-' : '+'} ${Math.abs(c)}를 ${showXPlus(-t)}로 나눈 나머지는?`,
+    explain: `${t}의 제곱에 ${b} 곱하기 ${t}와 ${c}를 더하면 ${t * t + b * t + c}이다.`,
+    speak(answer) {
+      const square = t * t
+      const linear = b * t
+      return {
+        setup: [`엑스제곱 ${b < 0 ? '빼기' : '더하기'} ${Math.abs(b)}엑스 ${c < 0 ? '빼기' : '더하기'} ${Math.abs(c)}를, 엑스 빼기 ${sayNumber(t)}로 나눈 나머지를 구하자.`],
+        idea: ['나누는 식이 일차식이면 나머지는 그 수를 넣은 함숫값 하나야.'],
+        calc: [
+          `${sayNumber(t)}의제곱은 ${ya(square)}.`,
+          `일차항은 ${sayNumber(linear)}이고, 상수를 더하면 ${ya(answer)}.`,
+        ],
+        answer: `나머지는 ${ya(answer)}.`,
+        tip: '일차식으로 나누면 나머지는 상수야.',
+        calcMarks: [String(Math.abs(square))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1225,14 +1659,25 @@ function remSum(rng, level, ctx) {
     typeName: '두 함숫값의 합',
     formula: `(2)+2*(${c})`,
     params: { p, c },
-    mid: c,
-    prompt: `f(x) = x의 제곱 + (${p})x + (${c})일 때 f(1) + f(-1)의 값은?`,
-    tex: `f(1)+f(-1)`,
-    scene: '1과 마이너스 1을 대입한 값을 더한다.',
-    idea: '일차항은 부호가 반대라 사라지고 상수항이 두 번 남는다.',
-    step: '상수항은',
-    explain: '1의 제곱이 두 번, 상수항이 두 번이다.',
-    tip: '짝수 차항만 더해지고 홀수 차항은 사라진다.',
+    prompt: `f(x) = x의 제곱 ${p < 0 ? '-' : '+'} ${Math.abs(p)}x ${c < 0 ? '-' : '+'} ${Math.abs(c)}일 때 f(1) + f(-1)의 값은?`,
+    explain: `1의 제곱이 두 번이고 상수 ${c}가 두 번이라 합은 ${2 + 2 * c}이다.`,
+    speak(answer) {
+      const atOne = 1 + p + c
+      const atNeg = 1 - p + c
+      return {
+        setup: [`엑스제곱 ${p < 0 ? '빼기' : '더하기'} ${Math.abs(p)}엑스 ${c < 0 ? '빼기' : '더하기'} ${Math.abs(c)}에 1이랑 마이너스 1을 넣자.`],
+        idea: ['일차항은 부호가 반대라 사라지고, 상수항이 두 번 남아.'],
+        calc: [
+          `1을 넣으면 ${ya(atOne)}.`,
+          `마이너스 1을 넣으면 ${ya(atNeg)}.`,
+          `둘을 더하면 ${ya(answer)}.`,
+        ],
+        answer: `합은 ${ya(answer)}.`,
+        tip: '짝수 차항만 더해지고 홀수 차항은 사라져.',
+        calcMarks: [String(Math.abs(atOne)), String(Math.abs(atNeg))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1244,14 +1689,19 @@ function hFacSum(rng, level, ctx) {
     typeName: '인수의 합',
     formula: `(${a})+(${b})`,
     params: { a, b },
-    mid: a,
-    prompt: `x의 제곱 + (${a + b})x + (${a * b})를 인수분해할 때 두 인수의 상수항의 합은?`,
-    tex: `x^{2}+(${a + b})x+(${a * b})`,
-    scene: '이차식을 두 일차식의 곱으로 나눈다.',
-    idea: '곱이 상수항이고 합이 x의 계수인 두 수를 찾는다.',
-    step: '한 수는',
-    explain: `두 수의 합은 ${a + b}이다.`,
-    tip: '부호까지 포함해 합과 곱을 맞춘다.',
+    prompt: `x의 제곱 ${a + b < 0 ? '-' : '+'} ${Math.abs(a + b)}x ${a * b < 0 ? '-' : '+'} ${Math.abs(a * b)}를 인수분해할 때 두 인수의 상수항의 합은?`,
+    explain: `두 수 ${a}와 ${b}의 합은 ${a + b}이다.`,
+    speak(answer) {
+      return {
+        setup: [`엑스제곱의 엑스 계수가 ${ya(a + b)}, 상수항이 ${ya(a * b)}야.`],
+        idea: ['곱이 상수항이고 합이 엑스 계수인 두 수를 찾으면 돼.'],
+        calc: [`한 수는 ${ya(a)}.`, `${sayNumber(a)} 더하기 ${sayNumber(b)}는 ${ya(answer)}.`],
+        answer: `두 인수의 합은 ${ya(answer)}.`,
+        tip: '부호까지 포함해서 합이랑 곱을 맞춰.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1263,14 +1713,25 @@ function hFacSquare(rng, level, ctx) {
     typeName: '완전제곱식',
     formula: `(${a})*(${a})+2*(${a})*(${b})+(${b})*(${b})`,
     params: { a, b },
-    mid: a * a,
-    prompt: `(${a} + (${b}))의 제곱을 전개한 값은?`,
-    tex: `(${a}+(${b}))^{2}`,
-    scene: '합의 제곱을 세 항으로 전개한다.',
-    idea: '제곱, 곱의 두 배, 제곱 순서로 더한다.',
-    step: '첫 제곱은',
-    explain: `${a}의 제곱, 2 × ${a} × ${b}, ${b}의 제곱을 더한다.`,
-    tip: '가운데 항이 곱의 두 배이면 완전제곱식이다.',
+    prompt: b < 0 ? `(${a} - ${Math.abs(b)})의 제곱을 전개한 값은?` : `(${a} + ${b})의 제곱을 전개한 값은?`,
+    explain: `${a * a}, ${2 * a * b}, ${b * b}를 더하면 ${a * a + 2 * a * b + b * b}이다.`,
+    speak(answer) {
+      const first = a * a
+      const mid = 2 * a * b
+      const last = b * b
+      return {
+        setup: [`${sayNumber(a)} ${b < 0 ? '빼기' : '더하기'} ${Math.abs(b)}의제곱을 펼치자.`],
+        idea: ['앞 제곱, 곱의 두 배, 뒤 제곱을 순서대로 더하면 돼.'],
+        calc: [
+          `${sayNumber(a)}의제곱은 ${ya(first)}.`,
+          `곱의 두 배는 ${sayNumber(mid)}이고, 뒤 제곱 ${sayNumber(last)}까지 더하면 ${ya(answer)}.`,
+        ],
+        answer: `전개한 값은 ${ya(answer)}.`,
+        tip: '가운데가 곱의 두 배이면 완전제곱식이야.',
+        calcMarks: [String(Math.abs(first)), String(Math.abs(mid))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1282,14 +1743,21 @@ function hFacDiff(rng, level, ctx) {
     typeName: '제곱의 차',
     formula: `(${a})*(${a})-(${b})*(${b})`,
     params: { a, b },
-    mid: a * a,
     prompt: `${a}의 제곱에서 ${b}의 제곱을 뺀 값은?`,
-    tex: `${a}^{2}-${b}^{2}`,
-    scene: '제곱의 차를 계산한다.',
-    idea: '합과 차의 곱으로 생각해도 된다.',
-    step: '큰 제곱은',
-    explain: `${a * a}에서 ${b * b}를 뺀다.`,
-    tip: '공통인수가 있으면 먼저 꺼낸다.',
+    explain: `${a * a}에서 ${b * b}를 빼면 ${a * a - b * b}이다.`,
+    speak(answer) {
+      const first = a * a
+      const second = b * b
+      return {
+        setup: [`${sayNumber(a)}의제곱에서 ${sayNumber(b)}의제곱을 빼자.`],
+        idea: ['각 제곱을 구한 뒤 빼. 합과 차의 곱이랑도 같아.'],
+        calc: [`${sayNumber(a)}의제곱은 ${ya(first)}.`, `${sayNumber(first)} 빼기 ${sayNumber(second)}는 ${ya(answer)}.`],
+        answer: `차는 ${ya(answer)}.`,
+        tip: '공통인수가 있으면 먼저 꺼내.',
+        calcMarks: [String(first)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1303,14 +1771,19 @@ function cReal(rng, level, ctx) {
     typeName: '복소수의 실수부',
     formula: `(${a})+(${c})`,
     params: { a, b, c, d },
-    mid: a,
-    prompt: `(${a} + ${b}i) + (${c} + ${d}i)의 실수부는?`,
-    tex: `(${a}+${b}i)+(${c}+${d}i)`,
-    scene: 'i를 포함한 두 복소수를 더한다.',
-    idea: '실수부끼리, 허수부끼리 더한다.',
-    step: '첫 실수부는',
-    explain: `${a}와 ${c}를 더한다.`,
-    tip: 'i는 실수와 동류항이 아니다.',
+    prompt: `(${showComplex(a, b)}) + (${showComplex(c, d)})의 실수부는?`,
+    explain: `실수부 ${a}와 ${c}를 더하면 ${a + c}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${speakComplex(a, b)}에 ${speakComplex(c, d)}를 더하자.`],
+        idea: ['실수부끼리, 아이 계수끼리 따로 더하면 돼.'],
+        calc: [`실수부 ${sayNumber(a)} 더하기 ${sayNumber(c)}는 ${ya(answer)}.`],
+        answer: `실수부는 ${ya(answer)}.`,
+        tip: '아이는 실수랑 같은 항이 아니야.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1324,14 +1797,19 @@ function cImag(rng, level, ctx) {
     typeName: '복소수의 허수부',
     formula: `(${b})+(${d})`,
     params: { a, b, c, d },
-    mid: b,
-    prompt: `(${a} + ${b}i) + (${c} + ${d}i)의 허수부는?`,
-    tex: `(${a}+${b}i)+(${c}+${d}i)`,
-    scene: 'i 앞의 계수만 모아 허수부를 구한다.',
-    idea: '허수부는 i를 뺀 계수이다.',
-    step: '첫 허수부는',
-    explain: `${b}와 ${d}를 더한다.`,
-    tip: 'i의 제곱은 -1이다.',
+    prompt: `(${showComplex(a, b)}) + (${showComplex(c, d)})의 허수부는?`,
+    explain: `아이 계수 ${b}와 ${d}를 더하면 ${b + d}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${speakComplex(a, b)}에 ${speakComplex(c, d)}를 더하자.`],
+        idea: ['허수부는 아이 앞의 계수만 더한 값이야.'],
+        calc: [`아이 계수 ${sayNumber(b)} 더하기 ${sayNumber(d)}는 ${ya(answer)}.`],
+        answer: `허수부는 ${ya(answer)}.`,
+        tip: '아이제곱은 마이너스 1이야.',
+        calcMarks: [String(Math.abs(b))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1343,14 +1821,21 @@ function cMod(rng, level, ctx) {
     typeName: '켤레의 곱',
     formula: `(${a})*(${a})+(${b})*(${b})`,
     params: { a, b },
-    mid: a * a,
     prompt: `(${a} + ${b}i)(${a} - ${b}i)의 값은?`,
-    tex: `(${a}+${b}i)(${a}-${b}i)`,
-    scene: 'i와 그 켤레복소수를 곱한다.',
-    idea: 'i의 제곱이 -1이므로 허수부는 사라지고 두 제곱의 합이 남는다.',
-    step: '실수부의 제곱은',
-    explain: `${a}의 제곱과 ${b}의 제곱을 더한다.`,
-    tip: '이 값은 복소수 크기의 제곱이다.',
+    explain: `${a * a}과 ${b * b}를 더하면 ${a * a + b * b}이다.`,
+    speak(answer) {
+      const first = a * a
+      const second = b * b
+      return {
+        setup: [`${a}더하기${b}아이와 ${a}빼기${b}아이를 곱해 보자.`],
+        idea: ['아이제곱은 마이너스 1이라서, 두 제곱을 더하면 실수만 남아.'],
+        calc: [`${a}의제곱은 ${first}, ${b}의제곱은 ${second}이야.`, `더하면 ${ya(answer)}.`],
+        answer: `곱은 ${ya(answer)}.`,
+        tip: '이렇게 곱하면 크기의 제곱이 돼.',
+        calcMarks: [String(first), String(second)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1363,14 +1848,21 @@ function linkDisc(rng, level, ctx) {
     typeName: '이차식의 판별식',
     formula: `(${b})*(${b})-4*(${a})*(${c})`,
     params: { a, b, c },
-    mid: b * b,
-    prompt: `${a}x의 제곱 + (${b})x + (${c}) = 0의 판별식은?`,
-    tex: `D=${b}^{2}-4\\times${a}\\times${c}`,
-    scene: '이차함수와 이차방정식이 만나는 점의 개수를 판별식으로 본다.',
-    idea: '판별식은 b의 제곱에서 4ac를 뺀 값이다.',
-    step: 'b의 제곱은',
-    explain: `${b * b}에서 4 × ${a} × ${c}를 뺀다.`,
-    tip: '판별식이 0이면 그래프는 x축과 한 점에서 만난다.',
+    prompt: `${a}x의 제곱 ${b < 0 ? '-' : '+'} ${Math.abs(b)}x ${c < 0 ? '-' : '+'} ${Math.abs(c)} = 0의 판별식은?`,
+    explain: `${b * b}에서 4 곱하기 ${a} 곱하기 ${c}를 빼면 ${b * b - 4 * a * c}이다.`,
+    speak(answer) {
+      const square = b * b
+      const cut = 4 * a * c
+      return {
+        setup: [`${coefX(a)}제곱, 엑스 계수 ${sayNumber(b)}, 상수 ${sayNumber(c)}인 이차식이야.`],
+        idea: ['판별식이 0보다 큰지 보면 엑스축과 만나는 점의 개수를 알 수 있어.'],
+        calc: [`${sayNumber(b)}의제곱은 ${ya(square)}.`, `4 곱하기 ${sayNumber(a)} 곱하기 ${sayNumber(c)}는 ${ya(cut)}.`, `${sayNumber(square)} 빼기 ${sayNumber(cut)}는 ${ya(answer)}.`],
+        answer: `판별식은 ${ya(answer)}.`,
+        tip: '판별식이 0이면 엑스축과 한 점에서 만나.',
+        calcMarks: [String(Math.abs(square))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1385,14 +1877,19 @@ function linkSum(rng, level, ctx) {
     typeName: '근의 합',
     formula: `(0-(${b}))/(${a})`,
     params: { a, b, c },
-    mid: b,
-    prompt: `${a}x의 제곱 + (${b})x + (${c}) = 0의 두 근의 합은?`,
-    tex: `${a}x^{2}+(${b})x+(${c})=0`,
-    scene: '근과 계수의 관계로 두 근의 합을 구한다.',
-    idea: '두 근의 합은 x 계수를 최고차항 계수로 나눈 뒤 부호를 바꾼 값이다.',
-    step: 'x의 계수는',
-    explain: `-(${b}) ÷ ${a}이다.`,
-    tip: '두 근의 곱은 상수항을 최고차항 계수로 나눈 값이다.',
+    prompt: `${a}x의 제곱 ${b < 0 ? '-' : '+'} ${Math.abs(b)}x ${c < 0 ? '-' : '+'} ${Math.abs(c)} = 0의 두 근의 합은?`,
+    explain: `x 계수 ${b}를 ${a}로 나누고 부호를 바꾸면 ${-b / a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${coefX(a)}제곱, 엑스 계수 ${sayNumber(b)}, 상수 ${sayNumber(c)}야.`],
+        idea: ['두 근의 합은 엑스 계수를 최고차항 계수로 나눈 뒤 부호를 바꾼 값이야.'],
+        calc: [`${sayNumber(b)} 나누기 ${sayNumber(a)}는 ${ya(b / a)}.`, `부호를 바꾸면 ${ya(answer)}.`],
+        answer: `두 근의 합은 ${ya(answer)}.`,
+        tip: '곱은 상수를 최고차항 계수로 나눈 값이야.',
+        calcMarks: [String(Math.abs(b / a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1406,14 +1903,19 @@ function linkProd(rng, level, ctx) {
     typeName: '근의 곱',
     formula: `(${c})/(${a})`,
     params: { a, b, c },
-    mid: c,
-    prompt: `${a}x의 제곱 + (${b})x + (${c}) = 0의 두 근의 곱은?`,
-    tex: `${a}x^{2}+(${b})x+(${c})=0`,
-    scene: '근과 계수의 관계로 두 근의 곱을 구한다.',
-    idea: '두 근의 곱은 상수항을 최고차항 계수로 나눈 값이다.',
-    step: '상수항은',
-    explain: `${c} ÷ ${a}이다.`,
-    tip: '합을 구할 때만 부호를 바꾼다.',
+    prompt: `${a}x의 제곱 ${b < 0 ? '-' : '+'} ${Math.abs(b)}x ${c < 0 ? '-' : '+'} ${Math.abs(c)} = 0의 두 근의 곱은?`,
+    explain: `상수 ${c}를 ${a}로 나누면 ${c / a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`최고차항 계수는 ${ya(a)}, 상수는 ${ya(c)}.`],
+        idea: ['두 근의 곱은 상수를 최고차항 계수로 나눈 값이야.'],
+        calc: [`${sayNumber(c)} 나누기 ${sayNumber(a)}는 ${ya(answer)}.`],
+        answer: `두 근의 곱은 ${ya(answer)}.`,
+        tip: '합을 구할 때만 부호를 바꿔.',
+        calcMarks: [String(Math.abs(c))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1425,14 +1927,20 @@ function absSum(rng, level, ctx) {
     typeName: '절댓값 방정식',
     formula: `(${a})*2`,
     params: { a, b },
-    mid: a + b,
-    prompt: `|x - (${a})| = ${b}의 두 해의 합은?`,
-    tex: `|x-(${a})|=${b}`,
-    scene: '절댓값 방정식의 두 해를 더한다.',
-    idea: '두 해는 중심에서 같은 거리만큼 떨어져 있으므로 합은 중심의 두 배이다.',
-    step: '한 해는',
-    explain: `중심 ${a}를 두 배 한다.`,
-    tip: '절댓값이 0보다 작을 수는 없다.',
+    prompt: a < 0 ? `|x + ${Math.abs(a)}| = ${b}의 두 해의 합은?` : `|x - ${a}| = ${b}의 두 해의 합은?`,
+    explain: `두 해의 합은 중심 ${a}의 두 배인 ${2 * a}이다.`,
+    speak(answer) {
+      const one = a + b
+      return {
+        setup: [`엑스에서 ${eul(a)} 뺀 값의 절댓값이 ${ya(b)}.`],
+        idea: ['두 해는 중심에서 같은 거리만큼 떨어져서, 합은 중심의 두 배야.'],
+        calc: [`한 해는 ${ya(one)}.`, `중심 ${sayNumber(a)}의 두 배는 ${ya(answer)}.`],
+        answer: `두 해의 합은 ${ya(answer)}.`,
+        tip: '절댓값이 음수가 되는 경우는 없어.',
+        calcMarks: [String(Math.abs(one))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1445,14 +1953,20 @@ function cubicSum(rng, level, ctx) {
     typeName: '삼차방정식의 근',
     formula: `(${p})+(${q})+(${r})`,
     params: { p, q, r },
-    mid: p + q,
-    prompt: `(x - (${p}))(x - (${q}))(x - (${r})) = 0의 세 근의 합은?`,
-    tex: `(x-(${p}))(x-(${q}))(x-(${r}))=0`,
-    scene: '곱이 0인 삼차방정식의 근을 더한다.',
-    idea: '각 인수가 0이 되는 값이 근이다.',
-    step: '두 근의 합은',
-    explain: `${p}, ${q}, ${r}를 더한다.`,
-    tip: '근이 중근이면 그 수를 두 번 센다.',
+    prompt: `(${showXPlus(-p)})(${showXPlus(-q)})(${showXPlus(-r)}) = 0의 세 근의 합은?`,
+    explain: `${p}, ${q}, ${r}를 더하면 ${p + q + r}이다.`,
+    speak(answer) {
+      const pair = p + q
+      return {
+        setup: [`세 근은 ${sayNumber(p)}, ${sayNumber(q)}, ${sayNumber(r)}야.`],
+        idea: ['곱이 0이면 각 인수가 0이 되는 값이 근이야.'],
+        calc: [`${sayNumber(p)} 더하기 ${sayNumber(q)}는 ${ya(pair)}.`, `거기에 ${eul(r)} 더하면 ${ya(answer)}.`],
+        answer: `세 근의 합은 ${ya(answer)}.`,
+        tip: '같은 근이 두 번이면 그 수를 두 번 더해.',
+        calcMarks: [String(Math.abs(pair))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1465,13 +1979,20 @@ function intBetween(rng, level, ctx) {
     typeName: '사이의 정수',
     formula: `(${b})-(${a})-1`,
     params: { a, b },
-    mid: b - a,
     prompt: `${a}보다 크고 ${b}보다 작은 정수는 몇 개인가?`,
-    scene: '두 수 사이에 있는 정수의 개수를 센다.',
-    idea: '차이에서 양 끝은 빠지므로 1을 더 뺀다.',
-    step: '두 수의 차는',
-    explain: `${b} - ${a} - 1이다.`,
-    tip: '이상, 이하가 아니면 양 끝은 포함하지 않는다.',
+    explain: `${b}에서 ${a}를 빼고 1을 더 빼면 ${b - a - 1}이다.`,
+    speak(answer) {
+      const gap = b - a
+      return {
+        setup: [`${sayNumber(a)}보다 크고 ${sayNumber(b)}보다 작은 정수를 세자.`],
+        idea: ['두 수의 차에서 양 끝은 빠지니까 1을 더 빼.'],
+        calc: [`${sayNumber(b)} 빼기 ${sayNumber(a)}는 ${ya(gap)}.`, `1을 빼면 ${ya(answer)}.`],
+        answer: `개수는 ${ya(answer)}.`,
+        tip: '이상이나 이하가 아니면 양 끝은 넣지 마.',
+        calcMarks: [String(Math.abs(gap))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1482,14 +2003,19 @@ function countPerm(rng, level, ctx) {
     typeName: '순열',
     formula: `(${n})*((${n})-1)`,
     params: { n },
-    mid: n,
     prompt: `${n}개에서 2개를 뽑아 일렬로 세우는 경우의 수는?`,
-    tex: `_{${n}}P_{2}`,
-    scene: '순서를 따져 두 자리를 채운다.',
-    idea: '첫 자리는 n가지, 둘째 자리는 남은 n-1가지이다.',
-    step: '첫 자리의 경우의 수는',
-    explain: `${n} × ${n - 1}이다.`,
-    tip: '순열이므로 뽑는 순서가 다르면 다른 경우이다.',
+    explain: `${n} 곱하기 ${n - 1}은 ${n * (n - 1)}이다.`,
+    speak(answer) {
+      return {
+        setup: [`${n}개에서 2개를 뽑아 줄을 세우자.`],
+        idea: ['첫 자리와 둘째 자리는 남은 개수가 달라.'],
+        calc: [`첫 자리는 ${ya(n)}.`, `${sayNumber(n)} 곱하기 ${sayNumber(n - 1)}는 ${ya(answer)}.`],
+        answer: `경우의 수는 ${ya(answer)}.`,
+        tip: '순서를 바꾸면 다른 경우야.',
+        calcMarks: [String(n)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1500,14 +2026,20 @@ function countComb(rng, level, ctx) {
     typeName: '조합',
     formula: `((${n})*((${n})-1))/2`,
     params: { n },
-    mid: n * (n - 1),
     prompt: `${n}개에서 2개를 순서 없이 고르는 경우의 수는?`,
-    tex: `_{${n}}C_{2}`,
-    scene: '순서를 따지지 않고 둘을 고른다.',
-    idea: '일렬로 세운 수에서 둘의 순서를 2로 나눈다.',
-    step: '순서까지 센 값은',
-    explain: `${n} × ${n - 1}을 2로 나눈다.`,
-    tip: '조합은 순서만 다른 경우를 하나로 본다.',
+    explain: `${n} 곱하기 ${n - 1}을 2로 나누면 ${(n * (n - 1)) / 2}이다.`,
+    speak(answer) {
+      const ordered = n * (n - 1)
+      return {
+        setup: [`${n}개에서 2개를 순서 없이 고르자.`],
+        idea: ['줄을 세운 수에서 둘의 순서를 2로 나누면 돼.'],
+        calc: [`순서까지 세면 ${ya(ordered)}.`, `${sayNumber(ordered)} 나누기 2는 ${ya(answer)}.`],
+        answer: `경우의 수는 ${ya(answer)}.`,
+        tip: '순서만 다른 경우는 하나로 봐.',
+        calcMarks: [String(ordered)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1521,14 +2053,19 @@ function countFact(rng, level, ctx) {
     typeName: '계승',
     formula,
     params: { n },
-    mid: partial,
     prompt: `${n}!의 값은?`,
-    tex: `${n}!`,
-    scene: '1부터 그 수까지 모두 곱한다.',
-    idea: '계승은 1부터 n까지의 곱이다.',
-    step: '바로 앞 수까지의 곱은',
-    explain: `1부터 ${n}까지 곱한다.`,
-    tip: 'n!은 n × (n-1)!이다.',
+    explain: `1부터 ${n}까지 곱하면 ${partial * n}이다.`,
+    speak(answer) {
+      return {
+        setup: [`1부터 ${n}까지 모두 곱하자.`],
+        idea: ['바로 앞까지의 곱에 그 수를 한 번 더 곱하면 돼.'],
+        calc: [`1부터 ${n - 1}까지의 곱은 ${ya(partial)}.`, `${sayNumber(partial)} 곱하기 ${sayNumber(n)}는 ${ya(answer)}.`],
+        answer: `${n}의 계승은 ${ya(answer)}.`,
+        tip: '그 수는 바로 앞 계승에 자신을 곱한 값이야.',
+        calcMarks: [String(partial)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1540,13 +2077,19 @@ function matAdd(rng, level, ctx) {
     typeName: '행렬의 덧셈',
     formula: `(${a})+(${c})`,
     params: { a, c },
-    mid: a,
     prompt: `두 행렬의 같은 자리 성분이 ${a}, ${c}일 때 더한 행렬의 그 성분은?`,
-    scene: '행렬은 같은 자리끼리 더한다.',
-    idea: '행과 열이 같은 성분만 더할 수 있다.',
-    step: '첫 성분은',
-    explain: `${a}와 ${c}를 더한다.`,
-    tip: '크기가 다르면 더할 수 없다.',
+    explain: `${a}와 ${c}를 더하면 ${a + c}이다.`,
+    speak(answer) {
+      return {
+        setup: [`같은 자리의 두 성분은 ${sayNumber(a)}이랑 ${sayNumber(c)}야.`],
+        idea: ['행렬은 행과 열이 같은 자리끼리만 더할 수 있어.'],
+        calc: [`${sayNumber(a)} 더하기 ${sayNumber(c)}는 ${ya(answer)}.`],
+        answer: `더한 성분은 ${ya(answer)}.`,
+        tip: '크기가 다르면 더하지 마.',
+        calcMarks: [String(Math.abs(a))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1560,13 +2103,21 @@ function matMul(rng, level, ctx) {
     typeName: '행렬의 곱',
     formula: `(${a})*(${e})+(${b})*(${g})`,
     params: { a, b, e, g },
-    mid: a * e,
-    prompt: `왼쪽 행렬의 첫 행이 ${a}, ${b}이고 오른쪽 행렬의 첫 열이 ${e}, ${g}일 때 곱의 (1,1) 성분은?`,
-    scene: '행렬의 곱은 행과 열을 짝지어 곱한다.',
-    idea: '같은 순서의 성분을 곱한 뒤 더한다.',
-    step: '첫 곱은',
-    explain: `${a} × ${e}와 ${b} × ${g}를 더한다.`,
-    tip: '행렬의 곱은 순서를 바꾸면 달라질 수 있다.',
+    prompt: `왼쪽 행렬의 첫 행이 ${a}, ${b}이고 오른쪽 행렬의 첫 열이 ${e}, ${g}일 때 곱의 첫째 행 첫째 열 성분은?`,
+    explain: `${a} 곱하기 ${e}와 ${b} 곱하기 ${g}를 더하면 ${a * e + b * g}이다.`,
+    speak(answer) {
+      const first = a * e
+      const second = b * g
+      return {
+        setup: [`첫 행은 ${sayNumber(a)}, ${sayNumber(b)}이고 첫 열은 ${sayNumber(e)}, ${sayNumber(g)}야.`],
+        idea: ['같은 순서끼리 곱한 뒤 더하면 그 성분이 나와.'],
+        calc: [`${sayNumber(a)} 곱하기 ${sayNumber(e)}는 ${ya(first)}.`, `${sayNumber(first)} 더하기 ${sayNumber(second)}는 ${ya(answer)}.`],
+        answer: `그 성분은 ${ya(answer)}.`,
+        tip: '행렬은 곱하는 순서를 바꾸면 달라질 수 있어.',
+        calcMarks: [String(Math.abs(first))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1580,14 +2131,21 @@ function matDet(rng, level, ctx) {
     typeName: '행렬식',
     formula: `(${a})*(${d})-(${b})*(${c})`,
     params: { a, b, c, d },
-    mid: a * d,
-    prompt: `행렬 [[${a}, ${b}], [${c}, ${d}]]의 ad - bc 값은?`,
-    tex: `${a}\\times${d}-${b}\\times${c}`,
-    scene: '2차 정사각행렬의 행렬식을 구한다.',
-    idea: '대각선 곱에서 나머지 대각선 곱을 뺀다.',
-    step: '한 대각선의 곱은',
-    explain: `${a} × ${d}에서 ${b} × ${c}를 뺀다.`,
-    tip: '행렬식이 0이면 역행렬이 없다.',
+    prompt: `첫 행이 ${a}, ${b}이고 둘째 행이 ${c}, ${d}인 행렬의 행렬식은?`,
+    explain: `${a} 곱하기 ${d}에서 ${b} 곱하기 ${c}를 빼면 ${a * d - b * c}이다.`,
+    speak(answer) {
+      const main = a * d
+      const other = b * c
+      return {
+        setup: [`두 행이 ${sayNumber(a)}, ${sayNumber(b)}와 ${sayNumber(c)}, ${sayNumber(d)}야.`],
+        idea: ['한 대각선의 곱에서 다른 대각선의 곱을 빼면 돼.'],
+        calc: [`${sayNumber(a)} 곱하기 ${sayNumber(d)}는 ${ya(main)}.`, `${sayNumber(main)} 빼기 ${sayNumber(other)}는 ${ya(answer)}.`],
+        answer: `행렬식은 ${ya(answer)}.`,
+        tip: '행렬식이 0이면 역행렬이 없어.',
+        calcMarks: [String(Math.abs(main))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1599,13 +2157,21 @@ function geoDist(rng, level, ctx) {
     typeName: '두 점의 거리',
     formula: `(${dx})*(${dx})+(${dy})*(${dy})`,
     params: { dx, dy },
-    mid: dx * dx,
     prompt: `두 점의 x좌표 차가 ${dx}, y좌표 차가 ${dy}일 때 거리의 제곱은?`,
-    scene: '좌표평면에서 두 점 사이 거리의 제곱을 구한다.',
-    idea: '가로 차의 제곱과 세로 차의 제곱을 더한다.',
-    step: '가로 차의 제곱은',
-    explain: `${dx}의 제곱과 ${dy}의 제곱을 더한다.`,
-    tip: '거리 자체는 그 제곱근이다.',
+    explain: `${dx * dx}과 ${dy * dy}를 더하면 ${dx * dx + dy * dy}이다.`,
+    speak(answer) {
+      const first = dx * dx
+      const second = dy * dy
+      return {
+        setup: [`가로로 ${sayNumber(dx)}, 세로로 ${sayNumber(dy)}만큼 떨어져 있어.`],
+        idea: ['가로 차의 제곱이랑 세로 차의 제곱을 더하면 거리의 제곱이야.'],
+        calc: [`${sayNumber(dx)}의제곱은 ${ya(first)}.`, `${sayNumber(first)} 더하기 ${sayNumber(second)}는 ${ya(answer)}.`],
+        answer: `거리의 제곱은 ${ya(answer)}.`,
+        tip: '거리 자체는 그 제곱근이야.',
+        calcMarks: [String(first)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1621,14 +2187,21 @@ function geoSlope(rng, level, ctx) {
     typeName: '직선의 기울기',
     formula: `((${y2})-(${y1}))/((${x2})-(${x1}))`,
     params: { x1, y1, x2, y2 },
-    mid: y2 - y1,
     prompt: `두 점 (${x1}, ${y1}), (${x2}, ${y2})를 지나는 직선의 기울기는?`,
-    tex: `(${x1},${y1}),\\ (${x2},${y2})`,
-    scene: '두 점을 지나는 직선의 기울기를 구한다.',
-    idea: '기울기는 y의 증가량을 x의 증가량으로 나눈 값이다.',
-    step: 'y의 증가량은',
-    explain: `${y2 - y1}를 ${x2 - x1}로 나눈다.`,
-    tip: 'x좌표가 같으면 기울기를 정할 수 없다.',
+    explain: `y의 증가량 ${y2 - y1}을 x의 증가량 ${x2 - x1}로 나누면 ${m}이다.`,
+    speak(answer) {
+      const rise = y2 - y1
+      const run = x2 - x1
+      return {
+        setup: [`두 점의 엑스는 ${sayNumber(x1)}, ${sayNumber(x2)}이고 와이는 ${sayNumber(y1)}, ${sayNumber(y2)}야.`],
+        idea: ['기울기는 와이 증가량을 엑스 증가량으로 나눈 값이야.'],
+        calc: [`와이 증가량은 ${ya(rise)}.`, `${sayNumber(rise)} 나누기 ${sayNumber(run)}는 ${ya(answer)}.`],
+        answer: `기울기는 ${ya(answer)}.`,
+        tip: '엑스좌표가 같으면 기울기를 정할 수 없어.',
+        calcMarks: [String(Math.abs(rise))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1641,14 +2214,19 @@ function geoRadius(rng, level, ctx) {
     typeName: '원의 반지름',
     formula: `(${r})*(${r})`,
     params: { a, b, r },
-    mid: r,
     prompt: `중심이 (${a}, ${b})이고 반지름이 ${r}인 원의 방정식에서 우변은?`,
-    tex: `(x-(${a}))^{2}+(y-(${b}))^{2}=${r * r}`,
-    scene: '원의 방정식에서 반지름의 제곱을 우변에 둔다.',
-    idea: '표준형 원의 우변은 반지름의 제곱이다.',
-    step: '반지름은',
-    explain: `${r}의 제곱이다.`,
-    tip: '중심은 괄호 안의 부호를 바꾼 점이다.',
+    explain: `반지름 ${r}의 제곱은 ${r * r}이다.`,
+    speak(answer) {
+      return {
+        setup: [`중심이 엑스 ${sayNumber(a)}, 와이 ${sayNumber(b)}이고 반지름이 ${ya(r)}.`],
+        idea: ['원 방정식의 오른쪽은 반지름의 제곱이야.'],
+        calc: [`${sayNumber(r)}의제곱은 ${ya(answer)}.`],
+        answer: `우변은 ${ya(answer)}.`,
+        tip: '중심은 식 안에서 부호를 바꾼 점이야.',
+        calcMarks: [String(r)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1661,13 +2239,19 @@ function geoMove(rng, level, ctx) {
     typeName: '도형의 평행이동',
     formula: `(${x})+(${p})`,
     params: { x, y, p },
-    mid: x,
     prompt: `점 (${x}, ${y})를 x축 방향으로 ${p}만큼 평행이동한 점의 x좌표는?`,
-    scene: '도형을 평행이동하면 모든 점의 좌표가 같이 움직인다.',
-    idea: 'x축 방향의 이동은 x좌표에만 더한다.',
-    step: '원래 x좌표는',
-    explain: `${x}에 ${p}를 더한다.`,
-    tip: 'y축 방향으로 옮기면 y좌표만 바뀐다.',
+    explain: `${x}에 ${p}를 더하면 ${x + p}이다.`,
+    speak(answer) {
+      return {
+        setup: [`점의 엑스는 ${sayNumber(x)}, 와이는 ${sayNumber(y)}야. 가로로 ${eul(p)} 옮기자.`],
+        idea: ['가로로 옮기면 엑스좌표만 그 수만큼 더하면 돼.'],
+        calc: [`${sayNumber(x)} 더하기 ${sayNumber(p)}는 ${ya(answer)}.`],
+        answer: `새 엑스좌표는 ${ya(answer)}.`,
+        tip: '세로로 옮기면 와이좌표만 바뀌어.',
+        calcMarks: [String(Math.abs(x))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1682,13 +2266,20 @@ function setUnion(rng, level, ctx) {
     typeName: '합집합의 원소',
     formula: `(${na})+(${nb})-(${both})`,
     params: { na, nb, both },
-    mid: na + nb,
-    prompt: `n(A) = ${na}, n(B) = ${nb}, n(A∩B) = ${both}일 때 n(A∪B)는?`,
-    scene: '두 집합을 합칠 때 겹친 원소를 한 번만 센다.',
-    idea: '합집합의 원소 수는 두 수를 더한 뒤 교집합을 뺀다.',
-    step: '그냥 더한 값은',
-    explain: `${na} + ${nb}에서 ${both}를 뺀다.`,
-    tip: '교집합을 빼지 않으면 겹친 원소를 두 번 센다.',
+    prompt: `집합 A의 원소가 ${na}개, B가 ${nb}개, 공통이 ${both}개일 때 합친 원소는 몇 개인가?`,
+    explain: `${na} 더하기 ${nb}에서 ${both}를 빼면 ${na + nb - both}이다.`,
+    speak(answer) {
+      const total = na + nb
+      return {
+        setup: [`에이 원소는 ${ya(na)}, 비 원소는 ${ya(nb)}, 겹친 원소는 ${ya(both)}.`],
+        idea: ['그냥 더하면 겹친 원소를 두 번 세니까, 교집합을 한 번 빼.'],
+        calc: [`${sayNumber(na)} 더하기 ${sayNumber(nb)}는 ${ya(total)}.`, `${sayNumber(total)} 빼기 ${sayNumber(both)}는 ${ya(answer)}.`],
+        answer: `합친 원소는 ${ya(answer)}.` ,
+        tip: '겹친 걸 안 빼면 두 번 세게 돼.',
+        calcMarks: [String(Math.abs(total))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1699,14 +2290,20 @@ function setPower(rng, level, ctx) {
     typeName: '부분집합의 개수',
     formula: repeatMul(2, n),
     params: { n },
-    mid: 2,
     prompt: `원소가 ${n}개인 집합의 부분집합은 몇 개인가?`,
-    tex: `2^{${n}}`,
-    scene: '각 원소를 넣을지 말지로 부분집합을 센다.',
-    idea: '원소마다 두 가지이므로 2를 n번 곱한다.',
-    step: '한 원소의 선택은',
-    explain: `2를 ${n}번 곱한다.`,
-    tip: '공집합과 자기 자신도 부분집합이다.',
+    explain: `2를 ${n}번 곱하면 ${2 ** n}이다.`,
+    speak(answer) {
+      const half = 2 ** (n - 1)
+      return {
+        setup: [`원소가 ${sayNumber(n)}개인 집합의 부분집합을 세자.`],
+        idea: ['원소마다 넣거나 빼는 두 가지라서, 2를 원소 개수만큼 곱해.'],
+        calc: [`2를 ${n - 1}번 곱하면 ${ya(half)}.`, `한 번 더 2를 곱하면 ${ya(answer)}.`],
+        answer: `부분집합은 ${ya(answer)}.` ,
+        tip: '빈 집합이랑 자기 자신도 포함이야.',
+        calcMarks: [String(half)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1718,13 +2315,19 @@ function setComp(rng, level, ctx) {
     typeName: '여집합',
     formula: `(${u})-(${a})`,
     params: { u, a },
-    mid: u,
     prompt: `전체 집합의 원소가 ${u}개이고 집합 A의 원소가 ${a}개일 때 여집합의 원소는 몇 개인가?`,
-    scene: '전체에서 그 집합을 빼면 여집합이 남는다.',
-    idea: '여집합의 원소 수는 전체에서 A를 뺀 수이다.',
-    step: '전체 원소 수는',
-    explain: `${u}에서 ${a}를 뺀다.`,
-    tip: '여집합과 A를 합하면 전체 집합이다.',
+    explain: `${u}에서 ${a}를 빼면 ${u - a}이다.`,
+    speak(answer) {
+      return {
+        setup: [`전체는 ${ya(u)}, 그 집합은 ${ya(a)}.`],
+        idea: ['여집합은 전체에서 그 집합을 뺀 거야.'],
+        calc: [`${sayNumber(u)} 빼기 ${sayNumber(a)}는 ${ya(answer)}.`],
+        answer: `여집합의 원소는 ${ya(answer)}.` ,
+        tip: '여집합이랑 그 집합을 합하면 전체가 돼.',
+        calcMarks: [String(u)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1739,14 +2342,20 @@ function fnCompose(rng, level, ctx) {
     typeName: '합성함수',
     formula: `(${a})*((${c})*(${k})+(${d}))+(${b})`,
     params: { a, b, c, d, k },
-    mid: c * k + d,
-    prompt: `f(x) = ${a}x + (${b}), g(x) = ${c}x + (${d})일 때 f(g(${k}))의 값은?`,
-    tex: `f(g(${k}))`,
-    scene: '안쪽 함수의 값을 먼저 구해 바깥 함수에 넣는다.',
-    idea: '합성은 괄호 안부터 계산한다.',
-    step: 'g의 값은',
-    explain: `g(${k})를 f에 대입한다.`,
-    tip: 'f(g(x))와 g(f(x))는 다를 수 있다.',
+    prompt: `f(x) = ${showLin(a, b)}, g(x) = ${showLin(c, d)}일 때 f(g(${k}))의 값은?`,
+    explain: `안쪽에 ${k}를 넣으면 ${c * k + d}이고, 바깥에 넣으면 ${a * (c * k + d) + b}이다.`,
+    speak(answer) {
+      const inner = c * k + d
+      return {
+        setup: [`안쪽은 ${speakAxB(c, d)}, 바깥은 ${speakAxB(a, b)}야. ${eul(k)} 넣자.`],
+        idea: ['합성은 안쪽 함수부터 계산해.'],
+        calc: [`안쪽에 ${eul(k)} 넣으면 ${ya(inner)}.`, `그 값을 바깥에 넣으면 ${ya(answer)}.`],
+        answer: `합성한 값은 ${ya(answer)}.` ,
+        tip: '안과 밖을 바꾸면 값이 달라질 수 있어.',
+        calcMarks: [String(Math.abs(inner))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1761,14 +2370,22 @@ function fnInverse(rng, level, ctx) {
     typeName: '역함수의 값',
     formula: `((${k})-(${b}))/(${coef})`,
     params: { a: coef, b, k },
-    mid: k - b,
-    prompt: `f(x) = ${coef}x + (${b})일 때 f의 역함수에 ${k}를 넣은 값은?`,
-    tex: `f^{-1}(${k})`,
-    scene: '역함수는 함숫값에서 원래 입력을 되돌린다.',
-    idea: 'y를 알고 x를 구하는 일차방정식이다.',
-    step: '상수항을 옮긴 값은',
-    explain: `${k}에서 ${b}를 빼고 ${coef}로 나눈다.`,
-    tip: '역함수의 그래프는 y = x에 대해 대칭이다.',
+    prompt: `f(x) = ${showLin(coef, b)}의 역함수에서 함숫값이 ${k}일 때 원래 x는?`,
+    explain: `${k}에서 ${b}를 빼고 ${coef}로 나누면 ${(k - b) / coef}이다.`,
+    speak(answer) {
+      const moved = k - b
+      return {
+        setup: [`${speakAxB(coef, b)}의 역함수에 ${eul(k)} 넣자.`],
+        idea: ['함숫값을 알고 원래 엑스를 찾는 일차방정식이야.'],
+        calc: coef === 1
+          ? [`${sayNumber(k)}에서 ${eul(b)} 빼면 ${ya(answer)}.`]
+          : [`${sayNumber(k)}에서 ${eul(b)} 빼면 ${ya(moved)}.`, `${sayNumber(moved)} 나누기 ${sayNumber(coef)}는 ${ya(answer)}.`],
+        answer: `역함수의 값은 ${ya(answer)}.`,
+        tip: '역함수 그래프는 엑스와 와이를 바꾼 직선에 대해 대칭이야.',
+        calcMarks: [String(Math.abs(moved))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1782,14 +2399,21 @@ function fnSum(rng, level, ctx) {
     typeName: '함숫값의 합',
     formula: `(${a})*(${p})+(${b})+(${a})*(${q})+(${b})`,
     params: { a, b, p, q },
-    mid: a * p + b,
-    prompt: `f(x) = ${a}x + (${b})일 때 f(${p}) + f(${q})의 값은?`,
-    tex: `f(${p})+f(${q})`,
-    scene: '두 함숫값을 각각 구해 더한다.',
-    idea: '같은 일차식을 두 번 계산한다.',
-    step: '첫 함숫값은',
-    explain: `f(${p})와 f(${q})를 더한다.`,
-    tip: '일차함수의 합은 평균 위치에 상수를 두 번 더한 값이다.',
+    prompt: `f(x) = ${showLin(a, b)}일 때 f(${p}) + f(${q})의 값은?`,
+    explain: `${a * p + b}와 ${a * q + b}를 더하면 ${a * p + b + a * q + b}이다.`,
+    speak(answer) {
+      const first = a * p + b
+      const second = a * q + b
+      return {
+        setup: [`${speakAxB(a, b)}에 ${eul(p)} 넣은 값과 ${eul(q)} 넣은 값을 더하자.`],
+        idea: ['같은 일차식을 두 번 계산해서 더하면 돼.'],
+        calc: [`${eul(p)} 넣으면 ${ya(first)}.`, `${sayNumber(first)} 더하기 ${sayNumber(second)}는 ${ya(answer)}.`],
+        answer: `합은 ${ya(answer)}.` ,
+        tip: '일차식 두 개를 더하면 상수항이 두 번 들어가.',
+        calcMarks: [String(Math.abs(first))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1807,14 +2431,19 @@ function ratValue(rng, level, ctx) {
     typeName: '유리함수의 값',
     formula: `(${num})/(${d})`,
     params: { v, d, t, a, b },
-    mid: num,
-    prompt: `(${numText}) / (${denText})에 x = ${t}를 대입한 값은?`,
-    tex: `\\dfrac{${numText.replaceAll('x', 'x')}}{${denText}}`,
-    scene: '유리함수에 분모를 0으로 만들지 않는 값을 넣는다.',
-    idea: '분자와 분모를 각각 계산한 뒤 나눈다.',
-    step: '분자는',
-    explain: `${num} ÷ ${d}이다.`,
-    tip: '분모가 0이 되는 x에서는 함수값이 없다.',
+    prompt: `(${showXPlus(a)}) / (${showXPlus(b)})에 x = ${t}를 대입한 값은?`,
+    explain: `분자는 ${num}, 분모는 ${d}이므로 값은 ${num / d}이다.`,
+    speak(answer) {
+      return {
+        setup: [`분자 엑스 ${a < 0 ? '빼기' : '더하기'} ${Math.abs(a)}, 분모 엑스 ${b < 0 ? '빼기' : '더하기'} ${Math.abs(b)}에 ${eul(t)} 넣자.`],
+        idea: ['분자와 분모를 따로 구한 뒤 나누면 돼.'],
+        calc: [`분자는 ${ya(num)}.`, `${sayNumber(num)} 나누기 ${sayNumber(d)}는 ${ya(answer)}.`],
+        answer: `함숫값은 ${ya(answer)}.` ,
+        tip: '분모가 0이 되는 엑스에는 값을 넣지 마.',
+        calcMarks: [String(Math.abs(num))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1826,14 +2455,19 @@ function ratAsymp(rng, level, ctx) {
     typeName: '수직점근선',
     formula: `(${shown})+0`,
     params: { c: shown },
-    mid: shown,
-    prompt: `y = 1 / (x - (${shown}))의 수직점근선은 x = □이다. □에 들어갈 수는?`,
-    tex: `y=\\dfrac{1}{x-(${shown})}`,
-    scene: '분모가 0이 되는 곳이 수직점근선이다.',
-    idea: 'x에서 뺀 수가 점근선의 x좌표이다.',
-    step: '분모를 0으로 만드는 수는',
-    explain: `x = ${shown}에서 분모가 0이다.`,
-    tip: '수직점근선에서는 함숫값이 없다.',
+    prompt: shown < 0 ? `y = 1 / (x + ${Math.abs(shown)})의 수직점근선은 x = □이다. □에 들어갈 수는?` : `y = 1 / (x - ${shown})의 수직점근선은 x = □이다. □에 들어갈 수는?`,
+    explain: `분모가 0이 되는 x는 ${shown}이다.`,
+    speak(answer) {
+      return {
+        setup: [`분모가 엑스 빼기 ${sayNumber(shown)}인 유리함수야.`],
+        idea: ['분모가 0이 되는 엑스가 수직점근선이야.'],
+        calc: [`엑스 빼기 ${sayNumber(shown)}가 0이 되려면 엑스는 ${ya(answer)}.`],
+        answer: `점근선의 엑스는 ${ya(answer)}.` ,
+        tip: '그 엑스에는 함숫값이 없어.',
+        calcMarks: [String(Math.abs(shown))],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 
@@ -1846,14 +2480,20 @@ function radFn(rng, level, ctx) {
     typeName: '무리함수의 값',
     formula: `(${n})+0`,
     params: { n, shift, x, radicand: n * n },
-    mid: n * n,
     prompt: `f(x) = √(x + ${shift})일 때 f(${x})의 값은?`,
-    tex: `\\sqrt{x+${shift}}`,
-    scene: '무리함수의 근호 안이 완전제곱수가 되게 대입한다.',
-    idea: '근호 안을 계산한 뒤 양의 제곱근을 구한다.',
-    step: '근호 안은',
-    explain: `${x} + ${shift} = ${n * n}이고 제곱근은 ${n}이다.`,
-    tip: '근호 안은 0 이상이어야 한다.',
+    explain: `${x} 더하기 ${shift}는 ${n * n}이고 제곱근은 ${n}이다.`,
+    speak(answer) {
+      const inside = n * n
+      return {
+        setup: [`루트 안이 엑스 더하기 ${shift}야. 엑스에 ${eul(x)} 넣자.`],
+        idea: ['근호 안을 먼저 계산하고, 양의 제곱근을 구하면 돼.'],
+        calc: [`${sayNumber(x)} 더하기 ${sayNumber(shift)}는 ${ya(inside)}.`, `루트${inside}는 ${ya(answer)}.`],
+        answer: `함숫값은 ${ya(answer)}.` ,
+        tip: '루트 안은 0 이상이어야 해.',
+        calcMarks: [String(inside)],
+        answerMarks: [String(Math.abs(answer))],
+      }
+    },
   })
 }
 

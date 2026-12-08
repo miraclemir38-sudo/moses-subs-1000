@@ -50,10 +50,25 @@ function check(problem) {
     expect(line).not.toMatch(/[013678]야/)
     expect(line).not.toMatch(/[013678]라서/)
     expect(line).not.toMatch(/[2459]이야/)
+    expect(line).not.toMatch(/이다\./)
+    expect(line).not.toMatch(/한다\./)
+    expect(line).not.toContain('이어서 계산하면')
+  }
+  for (let index = 1; index < spokenLines.length; index += 1) {
+    expect(spokenLines[index]).not.toBe(spokenLines[index - 1])
+  }
+  const gradeCode = String(problem.unitId || '').split('-')[0]
+  if (gradeCode !== 'm2') {
+    for (const line of spokenLines) {
+      expect(line, line).not.toMatch(/-\d/)
+      expect(line, line).not.toMatch(/[A-Za-z()]/)
+    }
   }
   const narration = problem.narration
   expect(narration.answerAt).toBeGreaterThan(narration.calcFrom)
-  const calcText = spokenLines.slice(narration.calcFrom, narration.answerAt).join('\n')
+  const calcLines = spokenLines.slice(narration.calcFrom, narration.answerAt)
+  for (const line of calcLines) expect(line, line).toMatch(/\d/)
+  const calcText = calcLines.join('\n')
   const answerText = spokenLines[narration.answerAt]
   expect(narration.calcMarks.some((mark) => calcText.includes(mark))).toBe(true)
   for (const mark of narration.answerMarks) expect(answerText).toContain(mark)

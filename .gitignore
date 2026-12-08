@@ -7,3 +7,6 @@ dist
 *.local
 .vite
 coverage
+media
+__pycache__
+*.pyc

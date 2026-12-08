@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
+
+const rootDir = fileURLToPath(new URL('.', import.meta.url))
 
 function staticSiteExtras() {
   const historyPath = resolve('data/history.json')
@@ -36,6 +39,14 @@ export const pagesBase = '/moses-subs-1000/'
 export default defineConfig({
   base: pagesBase,
   plugins: [staticSiteExtras()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(rootDir, 'index.html'),
+        dday: resolve(rootDir, 'dday/index.html'),
+      },
+    },
+  },
   test: {
     environment: 'happy-dom',
     include: ['tests/**/*.test.js'],

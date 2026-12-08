@@ -1,4 +1,4 @@
-const CACHE = 'subs1000-v2'
+const CACHE = 'subs1000-v3'
 const PRECACHE = __PRECACHE__
 
 self.addEventListener('install', (event) => {
@@ -28,9 +28,37 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== self.location.origin) return
   if (url.pathname.endsWith('/data/history.json')) return
+  if (isDdayPath(url.pathname)) return
 
-  event.respondWith(networkFirst(request))
+  event.respondWith(routeFetch(event, request))
 })
+
+function isDdayPath(pathname) {
+  return pathname === '/moses-subs-1000/dday' || pathname.startsWith('/moses-subs-1000/dday/')
+}
+
+async function controlsDday(event) {
+  const id = event.clientId || event.resultingClientId
+  if (!id) return false
+  const client = await self.clients.get(id)
+  if (!client) return false
+  try {
+    return isDdayPath(new URL(client.url).pathname)
+  } catch {
+    return false
+  }
+}
+
+async function routeFetch(event, request) {
+  if (await controlsDday(event)) {
+    try {
+      return await fetch(request)
+    } catch {
+      return Response.error()
+    }
+  }
+  return networkFirst(request)
+}
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE)

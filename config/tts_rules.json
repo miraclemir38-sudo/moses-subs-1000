@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "description": "Fish TTS에 넣기 전에 대본을 다듬는 규칙. steps를 위에서부터 적용한다.",
+  "steps": [
+    {
+      "type": "replace",
+      "id": "ratio",
+      "description": "비는 콜론 없이 2대3처럼 쓴다.",
+      "pattern": "(\\d+)\\s*:\\s*(\\d+)",
+      "flags": "g",
+      "replace": "$1대$2"
+    },
+    {
+      "type": "replace",
+      "id": "four-times",
+      "description": "4배는 네 배로 쓴다.",
+      "pattern": "4\\s*배",
+      "flags": "g",
+      "replace": "네 배"
+    },
+    {
+      "type": "unitSuffix",
+      "id": "unit-nikka",
+      "description": "단위 뒤에는 ~니까를 붙인다. 이미 조사가 있으면 붙이지 않는다.",
+      "withBatchim": "이니까",
+      "withoutBatchim": "니까",
+      "units": ["학년", "시간", "과목", "문제", "퍼센트", "단원", "일", "월", "명", "개", "배", "분", "초", "점", "쪽", "번", "회"],
+      "numbers": "\\d+|다섯|여섯|일곱|여덟|아홉|스무|하나|둘|셋|넷|네|열|[영일이삼사오육칠팔구십백천만]+"
+    },
+    {
+      "type": "replace",
+      "id": "myeon-question",
+      "description": "문장 끝 ~면? 은 ~면. 으로 쓴다.",
+      "pattern": "면[?？]",
+      "flags": "g",
+      "replace": "면."
+    }
+  ]
+}

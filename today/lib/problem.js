@@ -59,6 +59,8 @@ export function markExpr(answer) {
   return String(answer)
     .replaceAll('x', '엑스')
     .replaceAll('y', '와이')
+    .replaceAll('^2', '제곱')
+    .replaceAll('^3', '세제곱')
     .replace(/(?<!\d)4(엑스|와이)/g, '네 $1')
 }
 

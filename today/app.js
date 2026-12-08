@@ -119,11 +119,22 @@ configPromise.then(([rules, academy, feedbackConfig]) => {
       /* 주소의 폼 설정이 아니면 무시한다 */
     }
   }
+  const gradeFromUrl = params.get('grade')
+  if (grades.some((grade) => grade.id === gradeFromUrl)) {
+    state.record.gradeId = gradeFromUrl
+    const units = listUnits(gradeFromUrl)
+    if (!units.some((unit) => unit.id === state.record.unitId)) state.record.unitId = units[0]?.id || state.record.unitId
+  }
   const unitFromUrl = params.get('unit')
-  if (unitFromUrl && getUnit(unitFromUrl)) state.record.unitId = unitFromUrl
+  if (unitFromUrl && getUnit(unitFromUrl)) {
+    state.record.unitId = unitFromUrl
+    state.record.gradeId = getUnit(unitFromUrl).grade
+  }
   if (params.get('lock') === '1' && getUnit(state.record.unitId)) state.record.locked = true
   if (state.teacher && params.get('unlock') === '1') state.record.locked = false
   if (!getUnit(state.record.unitId)) state.record.unitId = 'm2-rational'
+  const selected = getUnit(state.record.unitId)
+  if (selected) state.record.gradeId = selected.grade
   save(RECORD_KEY, state.record)
   syncAttempt()
   render()
@@ -247,9 +258,12 @@ function header() {
   return `<header class="top">
     <div class="brand">
       <img src="./logo.png" alt="모세수학학원 로고" />
-      <div>
-        <p class="eyebrow">모세수학학원</p>
-        <h1>오늘의 한 문제</h1>
+      <div class="wordmark">
+        <span class="gold-line" aria-hidden="true"></span>
+        <div>
+          <p class="mark">모세수학</p>
+          <h1>오늘의 한 문제</h1>
+        </div>
       </div>
     </div>
     <p class="date">${esc(koreanDate(state.date))}</p>
@@ -278,19 +292,47 @@ function body(problem) {
   return todayScreen(problem)
 }
 
+function gradeBar() {
+  return `<div class="segment" role="tablist" aria-label="학년">${grades
+    .map(
+      (grade) =>
+        `<button type="button" role="tab" data-action="pick-grade" data-grade="${grade.id}" class="${state.record.gradeId === grade.id ? 'on' : ''}" aria-selected="${state.record.gradeId === grade.id ? 'true' : 'false'}">${grade.name}</button>`,
+    )
+    .join('')}</div>`
+}
+
+function unitPicker() {
+  if (state.record.locked) return ''
+  const units = listUnits(state.record.gradeId)
+  if (!units.length) return ''
+  const options = units
+    .map((unit) => `<option value="${unit.id}" ${state.record.unitId === unit.id ? 'selected' : ''}>${esc(unit.name)}</option>`)
+    .join('')
+  return `<label class="unit-label" for="today-unit">단원</label><select id="today-unit" class="unit-select">${options}</select>`
+}
+
 function todayScreen(problem) {
-  if (!problem) return '<p class="empty">이 학년 단원은 아직 준비 중이에요. 설정에서 중2를 골라 주세요.</p>'
+  if (!problem) {
+    return `<section class="hero card" id="problem-card">${gradeBar()}${unitPicker()}<p class="empty">이 학년의 단원을 고르면 오늘 문제가 나와요.</p></section>`
+  }
   const day = state.record.days[state.date]
   const last = !state.practice && day?.attempts?.length ? day.attempts[day.attempts.length - 1] : null
   const showResult = state.phase === 'result'
   const reaction = showResult ? reactionFor(problem) : null
-  return `<section class="card" id="problem-card">
-    <div class="pills">
-      <span class="pill">${esc(problem.unitName)}</span>
-      <span class="pill mint">${esc(problem.typeName)}</span>
-      ${state.attempt > 0 && !state.practice ? '<span class="pill" id="twin-flag">쌍둥이 문제</span>' : ''}
-      ${state.practice ? '<span class="pill">연습</span>' : ''}
+  const gradeName = grades.find((grade) => grade.id === state.record.gradeId)?.name || ''
+  const levelName = LEVEL_NAME[problem.level] || problem.level
+  return `<section class="hero card" id="problem-card">
+    ${gradeBar()}
+    <div class="chips">
+      <span class="chip">${esc(koreanDate(state.date))}</span>
+      <span class="chip gold">${esc(gradeName)}</span>
+      <span class="chip mint">${esc(levelName)}</span>
+      <span class="chip">${esc(problem.unitName)}</span>
+      ${state.attempt > 0 && !state.practice ? '<span class="chip twin" id="twin-flag">쌍둥이</span>' : ''}
+      ${state.practice ? '<span class="chip twin">연습</span>' : ''}
     </div>
+    ${unitPicker()}
+    <p class="kicker">${esc(problem.typeName)}</p>
     <p class="stem">${partsHtml(problem.parts)}</p>
     ${problem.figure || ''}
     ${showResult ? resultBlock(problem, last) : askBlock(problem)}
@@ -351,7 +393,7 @@ function reactionBlock(reaction) {
 function recordScreen() {
   const stat = totals(state.record)
   const run = streak(state.record, state.date)
-  const units = listUnits('m2')
+  const units = listUnits(state.record.gradeId)
     .map((unit) => {
       const row = stat.units[unit.id] || { attempted: 0, correct: 0 }
       const rate = row.attempted ? Math.round((row.correct / row.attempted) * 100) : 0
@@ -418,7 +460,7 @@ function settingsScreen() {
         ? `<p class="hint">이번 주 단원은 ${esc(getUnit(state.record.unitId)?.name || '')}으로 고정되어 있어요.</p>`
         : units.length
           ? `<label class="stat" for="unit">단원</label><select id="unit">${unitOptions}</select>`
-          : '<p class="empty">이 학년 단원은 준비 중이에요. 중2로 바꿀 수 있어요.</p>'
+          : '<p class="empty">이 학년 단원을 아직 찾지 못했어요.</p>'
     }
     <button type="button" class="primary" data-action="save-settings">저장</button>
     <button type="button" class="ghost" data-action="clear-record">풀이 기록 지우기</button>
@@ -434,7 +476,7 @@ function teacher(problem) {
     ['posts', '문구'],
     ['feedback', '피드백'],
   ]
-  return `${problem ? todayScreen(problem) : ''}
+  return `${todayScreen(problem)}
     <div class="tabs">${tabs
       .map(([id, label]) => `<button type="button" class="tab ${state.tab === id ? 'on' : ''}" data-action="tab" data-tab="${id}">${label}</button>`)
       .join('')}</div>
@@ -782,11 +824,26 @@ root.addEventListener('click', (event) => {
     state.screen = 'today'
     state.settled = false
     render()
+  } else if (action === 'pick-grade') {
+    if (state.record.locked) {
+      showToast('이번 주 단원이 고정되어 있어요')
+      return
+    }
+    const gradeId = node.dataset.grade
+    if (!grades.some((grade) => grade.id === gradeId)) return
+    const units = listUnits(gradeId)
+    const unitId = units.some((unit) => unit.id === state.record.unitId) ? state.record.unitId : units[0]?.id
+    state.record = { ...state.record, gradeId, unitId }
+    save(RECORD_KEY, state.record)
+    syncAttempt()
+    render()
   } else if (action === 'save-settings') {
     const name = root.querySelector('#student-name')?.value ?? ''
     const gradeId = root.querySelector('#grade')?.value || state.record.gradeId
-    const unitId = root.querySelector('#unit')?.value || state.record.unitId
-    state.record = { ...state.record, studentName: name.slice(0, 20), gradeId, unitId: state.record.locked ? state.record.unitId : unitId }
+    const units = listUnits(gradeId)
+    const chosen = root.querySelector('#unit')?.value || state.record.unitId
+    const unitId = state.record.locked ? state.record.unitId : units.some((unit) => unit.id === chosen) ? chosen : units[0]?.id || chosen
+    state.record = { ...state.record, studentName: name.slice(0, 20), gradeId, unitId }
     save(RECORD_KEY, state.record)
     syncAttempt()
     showToast('저장했어요')
@@ -853,6 +910,16 @@ root.addEventListener('submit', (event) => {
 })
 
 root.addEventListener('change', async (event) => {
+  if (event.target.id === 'today-unit') {
+    if (state.record.locked) return
+    const unit = getUnit(event.target.value)
+    if (!unit) return
+    state.record = { ...state.record, unitId: unit.id, gradeId: unit.grade }
+    save(RECORD_KEY, state.record)
+    syncAttempt()
+    render()
+    return
+  }
   if (event.target.id !== 'import-levels') return
   const file = event.target.files?.[0]
   if (!file) return

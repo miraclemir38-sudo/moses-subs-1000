@@ -22,6 +22,7 @@ function shownIneq(s) {
 
 export function expectedAnswer(problem) {
   const s = problem.params
+  if (typeof s?.formula === 'string') return String(evalMath(s.formula))
   switch (problem.typeId) {
     case 'repeating-one':
       return formatFrac(s.d, 9)
@@ -121,6 +122,20 @@ export function expectedAnswer(problem) {
 
 export function assertRelations(problem) {
   const s = problem.params
+  if (typeof s?.formula === 'string') {
+    if (s.n != null && s.radicand != null && s.n * s.n !== s.radicand) throw new Error('제곱근 관계')
+    if (s.shift != null && s.x != null && s.radicand != null && s.x + s.shift !== s.radicand) throw new Error('무리함수')
+    if (s.legA != null && s.legA * s.legA + s.legB * s.legB !== s.hyp * s.hyp) throw new Error('직각 관계')
+    if (Array.isArray(s.values)) {
+      const sorted = [...s.values].sort((left, right) => left - right)
+      const median = sorted[(sorted.length - 1) >> 1]
+      if (median !== s.mid) throw new Error('중앙값')
+    }
+    const value = evalMath(s.formula)
+    if (!Number.isInteger(value)) throw new Error('정수 정답')
+    if (String(value) !== String(problem.answer)) throw new Error('공식 불일치')
+    return
+  }
   if (problem.typeId === 'sys-elim') {
     if (s.a * s.x + s.b * s.y !== s.r1 || s.c * s.x + s.d * s.y !== s.r2) {
       throw new Error('연립방정식이 해를 만족하지 않습니다')

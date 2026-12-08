@@ -71,11 +71,20 @@ function check(problem) {
 describe('오늘의 문제 생성기', () => {
   const types = allTypes()
 
-  it('중2 단원마다 유형이 3개 이상이다', () => {
-    const counts = new Map()
-    for (const type of types) counts.set(type.unitId, (counts.get(type.unitId) || 0) + 1)
-    expect(counts.size).toBe(11)
-    for (const count of counts.values()) expect(count).toBeGreaterThanOrEqual(3)
+  it('학년마다 단원 유형이 3개 이상이다', () => {
+    const byGrade = new Map()
+    for (const type of types) {
+      if (!byGrade.has(type.grade)) byGrade.set(type.grade, new Map())
+      const counts = byGrade.get(type.grade)
+      counts.set(type.unitId, (counts.get(type.unitId) || 0) + 1)
+    }
+    expect(byGrade.get('m1').size).toBe(10)
+    expect(byGrade.get('m2').size).toBe(11)
+    expect(byGrade.get('m3').size).toBe(8)
+    expect(byGrade.get('h1').size).toBe(12)
+    for (const counts of byGrade.values()) {
+      for (const count of counts.values()) expect(count).toBeGreaterThanOrEqual(3)
+    }
   })
 
   for (const type of types) {
@@ -117,5 +126,16 @@ describe('오늘의 문제 생성기', () => {
       if (twin.stemText !== original.stemText) changed += 1
     }
     expect(changed).toBeGreaterThan(18)
+    for (const unitId of ['m1-linear', 'm3-trig', 'h1-matrix']) {
+      const base = dailyProblem({ date: '2026-12-08', unitId, attempt: 0, level: 'mid' })
+      const again = dailyProblem({ date: '2026-12-08', unitId, attempt: 0, level: 'mid' })
+      const otherLevel = dailyProblem({ date: '2026-12-08', unitId, attempt: 0, level: 'high' })
+      const twin = dailyProblem({ date: '2026-12-08', unitId, attempt: 1, level: 'mid' })
+      expect(again.answer).toBe(base.answer)
+      expect(again.stemText).toBe(base.stemText)
+      expect(otherLevel.typeId).toBe(base.typeId)
+      expect(twin.typeId).toBe(base.typeId)
+      expect(twin.attempt).toBe(1)
+    }
   })
 })

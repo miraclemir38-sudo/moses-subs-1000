@@ -9,14 +9,16 @@ import { unit as quad } from './units/quad.js'
 import { unit as similarity } from './units/similarity.js'
 import { unit as pythagoras } from './units/pythagoras.js'
 import { unit as probability } from './units/probability.js'
+import { gradeUnits } from './units/grades.js'
 
 export const grades = [
   { id: 'm1', name: '중1' },
   { id: 'm2', name: '중2' },
   { id: 'm3', name: '중3' },
+  { id: 'h1', name: '고1' },
 ]
 
-const units = [rational, exponents, polynomials, inequality, system, linear, triangle, quad, similarity, pythagoras, probability]
+const units = [rational, exponents, polynomials, inequality, system, linear, triangle, quad, similarity, pythagoras, probability, ...gradeUnits]
 
 export function listUnits(gradeId = 'm2') {
   return units.filter((unit) => unit.grade === gradeId)

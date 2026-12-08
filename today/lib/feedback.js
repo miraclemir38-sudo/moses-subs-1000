@@ -12,6 +12,13 @@ const ALIAS = {
   'm2-quad': '사각형',
   'm2-similarity': '닮음',
   'm2-pythagoras': '피타고라스',
+  'm1-graph': '정비례',
+  'm1-data': '대푯값',
+  'm3-circle': '원주각',
+  'm3-stats': '산포도',
+  'h1-count': '순열',
+  'h1-set': '집합',
+  'h1-rational': '유리함수',
 }
 
 export function emptySummary() {
@@ -30,6 +37,7 @@ function namesFor(unitId, typeId) {
   return {
     unitName: unit?.name || unitId,
     typeName: type?.name || typeId,
+    grade: unit?.grade || '',
   }
 }
 
@@ -40,6 +48,7 @@ function blank(unitId, typeId, level) {
     typeId,
     unitName: names.unitName,
     typeName: names.typeName,
+    grade: names.grade,
     easy: 0,
     ok: 0,
     hard: 0,
@@ -63,6 +72,11 @@ function ddaySuggestion(stat, thresholds) {
   if (suggestion === 'down') return '하'
   if (suggestion === 'up') return '상'
   return '중'
+}
+
+function withGrade(item, grade) {
+  if (!item || !grade) return item
+  return { ...item, grade }
 }
 
 function ddayItem(name, stat, thresholds) {
@@ -95,8 +109,10 @@ function sumStats(stats) {
 export function refreshSuggestions(summary, thresholds) {
   const detail = {}
   for (const [key, stat] of Object.entries(detailOf(summary))) {
+    const names = namesFor(stat.unitId, stat.typeId)
     detail[key] = {
       ...stat,
+      grade: stat.grade || names.grade,
       suggestion: suggest(stat, stat.level || 'mid', thresholds),
     }
   }
@@ -108,16 +124,16 @@ export function refreshSuggestions(summary, thresholds) {
   const units = []
   for (const [unitId, stats] of Object.entries(byUnit)) {
     const total = sumStats(stats)
-    const full = ddayItem(stats[0].unitName, total, thresholds)
+    const full = withGrade(ddayItem(stats[0].unitName, total, thresholds), stats[0].grade)
     if (full) units.push(full)
     const alias = ALIAS[unitId]
     if (alias && alias !== stats[0].unitName) {
-      const short = ddayItem(alias, total, thresholds)
+      const short = withGrade(ddayItem(alias, total, thresholds), stats[0].grade)
       if (short) units.push(short)
     }
   }
   const types = Object.values(detail)
-    .map((stat) => ddayItem(stat.typeName, stat, thresholds))
+    .map((stat) => withGrade(ddayItem(stat.typeName, stat, thresholds), stat.grade))
     .filter(Boolean)
   return { ...summary, detail, units, types }
 }

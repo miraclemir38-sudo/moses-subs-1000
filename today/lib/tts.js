@@ -84,6 +84,7 @@ export function expandMarkers(text, rules) {
       return word ? `${word}${rules.times.suffix}` : `${arg}배`
     }
     if (name === 'tri' && arg === 'right-isosceles') return rules.phrases.rightIsosceles
+    if (name === 'root') return `${rules.phrases.root || '루트'}${arg}`
     return _
   })
 }

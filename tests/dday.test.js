@@ -132,6 +132,7 @@ describe('피드백 집계', () => {
   it('숫자가 없으면 배지를 만들지 않고 퍼센트 정수는 비율로 받지 않는다', () => {
     expect(parseFeedback({ version: 1, units: [{ name: '피타고라스' }] }).units).toEqual([])
     expect(parseFeedback({ version: 2, units: [] })).toBeNull()
+    expect(parseFeedback({ ...demoFeedback(), demo: true })).toBeNull()
     const derived = parseFeedback({
       version: 1,
       units: [{ name: '피타고라스', hardRatio: 62, counts: { easy: 8, mid: 11, hard: 31, like: 6 }, accuracy: 0.48 }],

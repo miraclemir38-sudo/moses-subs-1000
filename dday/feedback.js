@@ -51,6 +51,7 @@ function normalizeItem(item) {
 
 export function parseFeedback(data) {
   if (!data || typeof data !== 'object' || data.version !== 1 || !Array.isArray(data.units)) return null
+  if (data.demo === true) return null
   return {
     version: 1,
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',

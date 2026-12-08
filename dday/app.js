@@ -128,14 +128,27 @@ export function createDdayApp(root, options = {}) {
     return `<div class="difficulty">${tag}${badges}${focusLine}</div>`
   }
 
-  function cardArticle(school, editable) {
+  function nearness(status) {
+    if (status.kind !== 'upcoming') return 100
+    const windowDays = 30
+    const left = Math.min(status.days, windowDays)
+    return Math.round(Math.max(8, ((windowDays - left) / windowDays) * 100))
+  }
+
+  function subjectChips(subjects) {
+    return subjects.split(/[,·/]/).map((part) => part.trim()).filter(Boolean)
+      .map((part) => `<span class="chip">${escapeHtml(part)}</span>`)
+      .join('')
+  }
+
+  function cardArticle(school, editable, index = 0) {
     const status = examState(school, today())
     const big = status.kind === 'upcoming'
       ? `<span class="dday-prefix">D-</span>${status.days}`
       : escapeHtml(statusLabel(status))
     const schedule = school.days.map((day) => {
-      const subject = day.subjects.trim() ? ` <b>${escapeHtml(day.subjects.trim())}</b>` : ''
-      return `<li><span>${escapeHtml(formatMonthDay(day.date))}</span>${subject}</li>`
+      const chips = day.subjects.trim() ? subjectChips(day.subjects) : ''
+      return `<li class="day-row"><span class="day-label">${escapeHtml(formatMonthDay(day.date))}</span><span class="chips">${chips}</span></li>`
     }).join('')
     const actions = editable
       ? `<div class="card-actions">
@@ -150,10 +163,16 @@ export function createDdayApp(root, options = {}) {
           <button type="button" class="ghost" data-action="save-image" data-id="${escapeHtml(school.id)}" data-ratio="9:16">9:16 저장</button>
           <button type="button" class="ghost" data-action="save-image" data-id="${escapeHtml(school.id)}" data-ratio="1:1">1:1 저장</button>
         </div>`
-    return `<article class="card ${status.kind === 'done' ? 'is-done' : ''}" data-id="${escapeHtml(school.id)}" data-kind="${status.kind}">
-      <p class="card-kicker">${escapeHtml(school.examName)}</p>
-      <h2>${escapeHtml(school.name)}</h2>
-      <p class="dday ${status.kind}">${big}</p>
+    return `<article class="card ${status.kind === 'done' ? 'is-done' : ''}" data-id="${escapeHtml(school.id)}" data-kind="${status.kind}" style="animation-delay:${index * 70}ms">
+      <div class="hero-row">
+        <div class="ring" style="--p:${nearness(status)}" aria-hidden="true"><div class="ring-core"></div></div>
+        <div class="hero-copy">
+          <p class="card-kicker">${escapeHtml(school.examName)}</p>
+          <h2>${escapeHtml(school.name)}</h2>
+          <p class="dday ${status.kind}">${big}</p>
+        </div>
+      </div>
+      <div class="meter" aria-hidden="true"><span style="width:${nearness(status)}%"></span></div>
       <p class="range">${escapeHtml(formatMonthDay(school.start))} – ${escapeHtml(formatMonthDay(school.end))}</p>
       <ul class="schedule">${schedule}</ul>
       ${school.mathScope.trim() ? `<h3>수학 범위</h3><p class="scope">${escapeHtml(scopeDisplay(school.mathScope)).replace(/\n/g, '<br>')}</p>` : ''}
@@ -173,12 +192,12 @@ export function createDdayApp(root, options = {}) {
         <button type="button" class="primary" data-action="add">학교 추가</button>
       </section>`
     }
-    return schools.map((school) => cardArticle(school, editable)).join('')
+    return schools.map((school, index) => cardArticle(school, editable, index)).join('')
   }
 
   function footer() {
     if (!state.board.showBrand) return ''
-    return `<footer class="academy"><img src="${LOGO_URL}" alt="모세수학학원 로고"><p>모세수학학원 · 청주</p></footer>`
+    return `<footer class="academy"><img src="${LOGO_URL}" alt="모세수학학원 로고"><div><p class="academy-name">모세수학학원 · 청주</p><p class="academy-line">길이 열리고, 꿈이 보인다!</p></div></footer>`
   }
 
   function frame(title, body) {
@@ -186,7 +205,7 @@ export function createDdayApp(root, options = {}) {
       ? '<p class="demo-banner" id="dday-demo">예시. 이 화면은 저장되지 않고, 실제 학교 일정이 아니에요.</p>'
       : ''
     const notice = state.notice ? `<p class="notice" role="status">${escapeHtml(state.notice)}</p>` : ''
-    return `<div class="shell">${banner}<header class="top"><div><p class="eyebrow">시험 D-day 판</p><h1>${escapeHtml(title)}</h1></div></header>${notice}${body}${footer()}</div>`
+    return `<div class="shell">${banner}<header class="top"><div class="wordmark"><span class="gold-rule" aria-hidden="true"></span><div><p class="brand-ko">모세수학</p><p class="brand-sub">길이 열리고, 꿈이 보인다!</p></div></div><div class="title-block"><p class="eyebrow">${escapeHtml(title)}</p><h1>시험 D-day</h1></div></header>${notice}${body}${footer()}</div>`
   }
 
   function sharePanel() {
@@ -197,7 +216,7 @@ export function createDdayApp(root, options = {}) {
     const long = state.shareUrl.length > 1500
       ? '<p class="hint">링크가 길어서 QR이 잘 안 읽힐 수 있어요. 복사한 링크를 쓰세요.</p>'
       : ''
-    return `<section class="panel">
+    return `<section class="panel share-panel">
       <h2>공유 링크</h2>
       <p class="hint">보여 줄 학교를 고르면 주소에 일정이 들어가요. 전단, 당근, 네이버 플레이스에 붙이는 QR이에요.</p>
       <div class="checks">${checks}</div>

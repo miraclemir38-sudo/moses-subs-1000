@@ -47,6 +47,9 @@ function check(problem) {
     expect(line).not.toMatch(/니까\s*그리고/)
     expect(line).not.toMatch(/니까[\s\S]*니까/)
     expect(line.trim()).toMatch(/[.?]$/)
+    expect(line).not.toMatch(/[013678]야/)
+    expect(line).not.toMatch(/[013678]라서/)
+    expect(line).not.toMatch(/[2459]이야/)
   }
   const narration = problem.narration
   expect(narration.answerAt).toBeGreaterThan(narration.calcFrom)

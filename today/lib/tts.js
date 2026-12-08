@@ -1,3 +1,5 @@
+import { fixParticles } from './josa.js'
+
 function koreanNumber(n, rules) {
   const digits = rules.digits
   const ten = rules.ten
@@ -149,7 +151,7 @@ function applyRule(text, rule, rules) {
 export function applyTts(text, rules) {
   let out = expandMarkers(text, rules)
   for (const rule of rules.rules || []) out = applyRule(out, rule, rules)
-  return out
+  return fixParticles(out)
 }
 
 export function speakLines(lines, rules) {

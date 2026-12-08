@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { describe, expect, it } from 'vitest'
+import { readingHasBatchim } from '../today/lib/josa.js'
 import { applyTts } from '../today/lib/tts.js'
 import { parseFeedback } from '../dday/feedback.js'
 import { applyLevel, canSubmitForm, decodeFeedback, emptySummary, encodeFeedback, exampleSummary, formBody, ingestCode, reactionsPayload, SUMMARY_KEY } from '../today/lib/feedback.js'
@@ -54,6 +55,16 @@ describe('TTS 규칙', () => {
     expect(applyTts('마이너스 엑스 빼기 3와이', rules)).toBe('마이너스엑스 빼기 3와이')
     expect(applyTts('4엑스', rules)).toBe('네 엑스')
     expect(applyTts('마이너스 4와이', rules)).toBe('마이너스 네 와이')
+    expect(readingHasBatchim(0)).toBe(true)
+    expect(readingHasBatchim(10)).toBe(true)
+    expect(readingHasBatchim(100)).toBe(true)
+    expect(readingHasBatchim(1000)).toBe(true)
+    expect(readingHasBatchim(10000)).toBe(true)
+    expect(readingHasBatchim(15)).toBe(false)
+    expect(readingHasBatchim(2)).toBe(false)
+    expect(applyTts('마이너스 7이야. 마이너스 1라서. 15야. 2야. 센치미터야.', rules)).toBe(
+      '마이너스7이야. 마이너스1이라서. 15야. 2야. 센치미터야.',
+    )
     expect(applyTts('[[dim:가로:2]]', rules)).toBe('가로2')
     expect(applyTts('[[times:4]]', rules)).toBe('네 배')
     expect(applyTts('[[tri:right-isosceles]]', rules)).toBe('직각 이등변삼각형')

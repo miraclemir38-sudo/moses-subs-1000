@@ -28,7 +28,7 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== self.location.origin) return
   if (url.pathname.endsWith('/data/history.json')) return
-  if (isDdayPath(url.pathname) || isTodayPath(url.pathname)) return
+  if (isDdayPath(url.pathname) || isTodayPath(url.pathname) || isDiagnosePath(url.pathname)) return
 
   event.respondWith(routeFetch(event, request))
 })
@@ -39,6 +39,10 @@ function isDdayPath(pathname) {
 
 function isTodayPath(pathname) {
   return pathname === '/moses-subs-1000/today' || pathname.startsWith('/moses-subs-1000/today/')
+}
+
+function isDiagnosePath(pathname) {
+  return pathname === '/moses-subs-1000/diagnose' || pathname.startsWith('/moses-subs-1000/diagnose/')
 }
 
 async function controlsDday(event) {

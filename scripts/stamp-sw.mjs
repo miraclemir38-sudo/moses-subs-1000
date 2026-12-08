@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 export function partitionAssets(names) {
   const visible = names.filter((name) => !name.split('/').some((part) => part.startsWith('.')))
   return {
-    dashboard: visible.filter((name) => name !== 'sw.js' && !name.startsWith('dday/') && !name.startsWith('today/') && !name.endsWith('history.json')),
+    dashboard: visible.filter((name) => name !== 'sw.js' && !name.startsWith('dday/') && !name.startsWith('today/') && !name.startsWith('diagnose/') && !name.endsWith('history.json')),
     dday: visible.filter((name) => name.startsWith('dday/') && name !== 'dday/sw.js'),
   }
 }
@@ -23,7 +23,7 @@ export function precacheNames({ dashboard, ddayFiles, ddayRefs, mainRefs }) {
   const shared = new Set(mainRefs)
   const ddayExclusive = new Set(ddayRefs.filter((name) => !shared.has(name)))
   return {
-    dashboard: dashboard.filter((name) => !ddayExclusive.has(name) && !name.startsWith('today/')),
+    dashboard: dashboard.filter((name) => !ddayExclusive.has(name) && !name.startsWith('today/') && !name.startsWith('diagnose/')),
     dday: [...new Set([...ddayFiles, ...ddayRefs])],
   }
 }

@@ -1,6 +1,6 @@
 import { int, pick } from '../rng.js'
 import { rightTriangle, rectangle } from '../figures.js'
-import { finish } from '../problem.js'
+import { finish, lesson } from '../problem.js'
 
 const POOL = {
   low: [[3, 4, 5], [6, 8, 10]],
@@ -27,12 +27,19 @@ export function hypotenuse(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `${c * c} = ${c}² 이므로 빗변은 ${c} cm 이다.` }] : []),
       ...(level === 'high' ? [{ text: '길이는 양수이므로 제곱근 중 양의 값을 고른다.' }] : []),
     ],
-    speech: [
-      `직각을 낀 두 변이 [[cm:${a}]]와 [[cm:${b}]]야.`,
-      '피타고라스 정리는 빗변의 제곱이 두 직각변의 제곱의 합이라는 거야.',
-      `${a}의제곱 더하기 ${b}의제곱은 ${c * c}이고, 이것은 ${c}의제곱이야.`,
-      `그러니까 빗변은 [[cm:${c}]]야.`,
-    ],
+    ...lesson({
+      setup: [`직각을 낀 두 변이 [[cm:${a}]]와 [[cm:${b}]]야.`],
+      idea: ['빗변의 제곱은 두 직각변의 제곱을 더한 값이야.'],
+      calc: [
+        `${a}의제곱은 ${a * a}이야.`,
+        `${b}의제곱은 ${b * b}이야.`,
+        `${a * a} 더하기 ${b * b}는 ${c * c}이야.`,
+        `${c * c}는 ${c}의제곱이야.`,
+      ],
+      answer: `빗변은 [[cm:${c}]]야.`,
+      calcMarks: [String(a * a), String(c * c)],
+      answerMarks: [String(c)],
+    }),
     hook: '직각만 보이면 빗변의 제곱부터 생각한다.',
     visual: `직각변 ${a}cm, ${b}cm`,
     caption: '빗변의 길이',
@@ -62,12 +69,18 @@ export function leg(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `${a * a} = ${a}² 이므로 나머지 변은 ${a} cm 이다.` }] : []),
       ...(level === 'high' ? [{ text: '빗변의 제곱에서 아는 직각변의 제곱을 빼야 한다. 더하면 안 된다.' }] : []),
     ],
-    speech: [
-      `빗변은 [[cm:${c}]]이고, 아는 직각변은 [[cm:${known}]]야.`,
-      '빗변의 제곱에서 아는 변의 제곱을 빼.',
-      `${c}의제곱 빼기 ${known}의제곱은 ${a}의제곱이야.`,
-      `그러니까 나머지 변은 [[cm:${a}]]야.`,
-    ],
+    ...lesson({
+      setup: [`빗변은 [[cm:${c}]]이고, 아는 직각변은 [[cm:${known}]]야.`],
+      idea: ['빗변의 제곱에서 아는 변의 제곱을 빼.'],
+      calc: [
+        `${c}의제곱은 ${c * c}이야.`,
+        `${known}의제곱은 ${known * known}이야.`,
+        `${c * c} 빼기 ${known * known}은 ${a * a}이고, 이것은 ${a}의제곱이야.`,
+      ],
+      answer: `나머지 변은 [[cm:${a}]]야.`,
+      calcMarks: [String(c * c), String(a * a)],
+      answerMarks: [String(a)],
+    }),
     hook: '빗변을 알 때는 제곱을 빼면 된다.',
     visual: `빗변 ${c}cm, 한 변 ${known}cm`,
     caption: '직각변 한 변 구하기',
@@ -93,12 +106,17 @@ export function rectDiagonal(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `대각선의 길이는 ${c} cm 이다.` }] : []),
       ...(level === 'high' ? [{ text: '가로와 세로가 직각을 이루므로 피타고라스 정리를 그대로 쓴다.' }] : []),
     ],
-    speech: [
-      `직사각형의 [[dim:가로:${a}]], [[dim:세로:${b}]]야.`,
-      `가로는 [[cm:${a}]]이고, 세로는 [[cm:${b}]]야.`,
-      '대각선이 빗변이야. 가로의제곱과 세로의제곱을 더해.',
-      `그러니까 대각선은 [[cm:${c}]]야.`,
-    ],
+    ...lesson({
+      setup: [`가로가 [[cm:${a}]]이고 세로가 [[cm:${b}]]인 직사각형이야.`],
+      idea: ['대각선은 직각삼각형의 빗변이라서, 가로의제곱과 세로의제곱을 더해.'],
+      calc: [
+        `${a}의제곱은 ${a * a}이고, ${b}의제곱은 ${b * b}이야.`,
+        `${a * a} 더하기 ${b * b}는 ${c * c}이고, 이것은 ${c}의제곱이야.`,
+      ],
+      answer: `대각선은 [[cm:${c}]]야.`,
+      calcMarks: [String(a * a), String(c * c)],
+      answerMarks: [String(c)],
+    }),
     hook: '직사각형 대각선은 직각삼각형의 빗변이다.',
     visual: `가로 ${a}cm, 세로 ${b}cm`,
     caption: '직사각형의 대각선',
@@ -129,12 +147,20 @@ export function rightIso(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `넓이는 ${leg}×${leg}÷2 = ${area} cm² 이다.` }] : []),
       ...(level === 'high' ? [{ text: '빗변 길이는 루트가 남지만, 넓이는 두 직각변만으로 정수이다.' }] : []),
     ],
-    speech: [
-      `[[tri:right-isosceles]]의 직각변은 [[cm:${leg}]]야.`,
-      '두 직각변이 같으니 빗변의 제곱은 그 제곱의 두 배야.',
-      ask === 'area' ? `넓이는 밑변 곱하기 높이를 2로 나눈 ${area}야.` : `그러니까 빗변의 제곱은 ${square}이야.`,
-      level === 'high' ? '길이를 근호로 쓰지 말고, 넓이는 직각변만으로 계산해.' : '같은 변의 제곱을 두 번 더하면 돼.',
-    ],
+    ...lesson({
+      setup: [`[[tri:right-isosceles]]의 직각변은 [[cm:${leg}]]야.`],
+      idea: ['두 직각변이 같으니 빗변의 제곱은 한 변의 제곱을 두 배 한 값이야.'],
+      calc: [
+        `${leg}의제곱은 ${leg * leg}이야.`,
+        ask === 'area'
+          ? `${leg * leg}를 2로 나누면 넓이는 ${area}이야.`
+          : `${leg * leg} 더하기 ${leg * leg}는 ${square}이야.`,
+      ],
+      answer: ask === 'area' ? `넓이는 ${area}이야.` : `빗변의 제곱은 ${square}이야.`,
+      tip: '길이를 근호로 쓰지 않아도, 제곱이나 넓이는 정수로 나와.',
+      calcMarks: [String(leg * leg)],
+      answerMarks: [answer],
+    }),
     hook: '직각이등변이면 제곱부터 보면 수가 깔끔하다.',
     visual: `직각변 ${leg}cm`,
     caption: '직각이등변삼각형',

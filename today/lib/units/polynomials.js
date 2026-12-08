@@ -1,6 +1,6 @@
 import { int, pick } from '../rng.js'
 import { formatMono, texMono, formatPoly } from '../math.js'
-import { finish } from '../problem.js'
+import { finish, lesson, markExpr } from '../problem.js'
 
 function term(k, a, b) {
   const inner = formatPoly(a, b)
@@ -46,12 +46,19 @@ export function monoMul(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `따라서 ${answer} 이다.`, tex: texMono(coef, e1 + e2, f1 + f2) }] : []),
       ...(level === 'high' ? [{ text: 'y의 지수도 x와 같이 더한다. 문자가 다르면 서로 더하지 않는다.' }] : []),
     ],
-    speech: [
-      `단항식 ${left} 곱하기 ${right}를 계산하자.`,
-      `계수는 곱하고, 같은 문자의 지수는 더해. [[coef:${coef}:x]] 꼴로 모아.`,
-      `결과는 ${answer}이야.`,
-      level === 'high' ? '와이가 있으면 와이 지수만 따로 더하면 돼.' : '계수끼리 곱하고, 지수끼리는 더해.',
-    ],
+    ...lesson({
+      setup: [`단항식 ${left}와 ${right}를 곱하자.`],
+      idea: ['계수는 곱하고, 같은 문자의 지수는 더해.'],
+      calc: [
+        `${c1} 곱하기 ${c2}는 ${coef}이야.`,
+        `엑스 지수는 ${e1} 더하기 ${e2}라서 ${e1 + e2}이야.`,
+        ...(f1 + f2 > 0 ? [`와이 지수는 ${f1} 더하기 ${f2}라서 ${f1 + f2}이야.`] : []),
+      ],
+      answer: `곱은 ${markExpr(answer)}이야.`,
+      tip: '문자가 다르면 지수를 서로 더하지 마.',
+      calcMarks: [String(coef), String(e1 + e2)],
+      answerMarks: [markExpr(answer)],
+    }),
     hook: '단항식을 곱할 때 지수는 더할까, 곱할까.',
     visual: `${left} × ${right}`,
     caption: '단항식의 곱셈',
@@ -97,12 +104,18 @@ export function monoDiv(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `따라서 ${answer} 이다.` }] : []),
       ...(level === 'high' ? [{ text: 'y의 지수는 나누는 쪽을 뺀다. 0이면 y는 적지 않는다.' }] : []),
     ],
-    speech: [
-      `${left} 나누기 ${right}야.`,
-      '나눗셈에서는 계수는 나누고, 지수는 빼.',
-      `결과는 ${answer}이야.`,
-      level === 'high' ? '문자가 두 개면 문자마다 지수를 따로 빼.' : '곱셈과 반대로 지수는 빼기야.',
-    ],
+    ...lesson({
+      setup: [`${left}를 ${right}로 나누자.`],
+      idea: ['나눗셈에서는 계수는 나누고, 지수는 빼.'],
+      calc: [
+        `${c1} 나누기 ${c2}는 ${cq}이야.`,
+        `엑스 지수는 ${e1} 빼기 ${e2}라서 ${eq}이야.`,
+      ],
+      answer: `몫은 ${markExpr(answer)}이야.`,
+      tip: '곱셈과 반대로, 지수는 빼면 돼.',
+      calcMarks: [String(cq), String(eq)],
+      answerMarks: [markExpr(answer)],
+    }),
     hook: '나눌 때는 지수를 빼면 된다.',
     visual: `${left} ÷ ${right}`,
     caption: '단항식의 나눗셈',
@@ -169,12 +182,18 @@ export function distribute(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `동류항을 모으면 ${answer} 이다.`, tex: answer.replace(/x/g, 'x') }] : []),
       ...(level === 'high' ? [{ text: '괄호가 세 개여도 각각 분배한 뒤 x항끼리, 상수항끼리 모은다.' }] : []),
     ],
-    speech: [
-      '괄호를 먼저 분배하고, 같은 항끼리 모으자.',
-      `식은 ${plain} 이야.`,
-      `엑스항을 모으면 [[coef:${Math.abs(coef)}:x]] 쪽이고, 정리하면 ${answer}이야.`,
-      level === 'high' ? '괄호가 여러 개면 하나씩 분배한 다음 마지막에 더해.' : '분배하고 동류항을 더하면 끝이야.',
-    ],
+    ...lesson({
+      setup: [`식 ${plain}을 전개해서 정리하자.`],
+      idea: ['괄호를 하나씩 분배한 다음, 엑스항과 상수항을 따로 모아.'],
+      calc: [
+        `엑스 계수를 모두 더하면 ${coef}이야.`,
+        `상수항을 모두 더하면 ${constant}이야.`,
+      ],
+      answer: `정리하면 ${markExpr(answer)}이야.`,
+      tip: '괄호가 여러 개여도 분배 순서는 같아.',
+      calcMarks: [String(coef), String(constant)],
+      answerMarks: [markExpr(answer)],
+    }),
     hook: '괄호를 풀면 어떤 일차식으로 모일까.',
     visual: plain,
     caption: '다항식의 덧셈과 분배',

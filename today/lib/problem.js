@@ -55,6 +55,34 @@ function invent(kind, offset, answer) {
   return `${answer}+${offset}`
 }
 
+export function markExpr(answer) {
+  return String(answer)
+    .replaceAll('x', '엑스')
+    .replaceAll('y', '와이')
+    .replace(/(?<!\d)4(엑스|와이)/g, '네 $1')
+}
+
+export function sayNumber(n) {
+  return n < 0 ? `마이너스 ${Math.abs(n)}` : String(n)
+}
+
+export function lesson({ setup, idea, calc, answer, tip, calcMarks, answerMarks }) {
+  if (!setup?.length || !idea?.length || !calc?.length || !answer) {
+    throw new Error('대본은 상황, 아이디어, 계산, 답이 모두 있어야 한다')
+  }
+  if (!calcMarks?.length || !answerMarks?.length) throw new Error('대본 검산 표식이 없다')
+  const speech = [...setup, ...idea, ...calc, answer, ...(tip ? [tip] : [])]
+  return {
+    speech,
+    narration: {
+      calcFrom: setup.length + idea.length,
+      answerAt: setup.length + idea.length + calc.length,
+      calcMarks: calcMarks.map(String),
+      answerMarks: answerMarks.map(String),
+    },
+  }
+}
+
 export function stemText(parts) {
   return parts.map((part) => (part.t === 'tex' ? part.plain || part.v : part.v)).join('')
 }
@@ -94,6 +122,7 @@ export function finish(ctx, spec) {
     explanation,
     explanationFinal: spec.answer,
     speech: spec.speech,
+    narration: spec.narration,
     hook: spec.hook,
     visual: spec.visual,
     caption: spec.caption,

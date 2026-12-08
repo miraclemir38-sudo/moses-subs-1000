@@ -1,6 +1,6 @@
 import { int, pick } from '../rng.js'
 import { formatFrac, texFrac, exactDecimal } from '../math.js'
-import { finish } from '../problem.js'
+import { finish, lesson, sayNumber } from '../problem.js'
 
 const FINITE = {
   low: [2, 4, 5, 10],
@@ -32,12 +32,18 @@ export function repeatingOne(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `x = ${d}/9 이고, 기약분수로 고치면 ${answer}이다.`, tex: texFrac(n, den) }] : []),
       ...(level === 'high' ? [{ text: `분모 9와 분자 ${d}의 최대공약수로 약분한다.` }] : []),
     ],
-    speech: [
-      `한 자리 순환소수 영 점 ${d} 반복을 분수로 바꿔 보자.`,
-      `이 수를 엑스라고 두면, 십 배에서 자신을 뺀 값이 [[coef:9:x]]이고 그 값은 ${d}야.`,
-      `그래서 엑스는 ${d} 나누기 9이고, 약분하면 ${answer}이야.`,
-      level === 'high' ? '분모와 분자를 같은 수로 나눌 수 있는지 한 번 더 봐.' : '순환마디가 한 자리면 분모는 9야.',
-    ].filter(Boolean),
+    ...lesson({
+      setup: [`영 점 ${d}가 반복되는 소수를 분수로 바꾸자.`],
+      idea: ['십 배에서 자기 자신을 빼면, 소수점이 사라지고 분모는 9가 돼.'],
+      calc: [
+        `십엑스 빼기 엑스는 9엑스고, 그 값은 ${sayNumber(d)}이야.`,
+        `${sayNumber(d)}를 9로 나누면 ${d}/9이야.`,
+      ],
+      answer: `약분하면 ${answer}이야.`,
+      tip: '한 자리 순환소수는 분모를 9로 두면 돼.',
+      calcMarks: ['9', `${d}/9`],
+      answerMarks: [answer],
+    }),
     hook: `0.${d}가 끝나지 않고 반복하면 분수로는 얼마일까.`,
     visual: `0.${d} 반복`,
     caption: '한 자리 순환소수',
@@ -65,12 +71,18 @@ export function repeatingTwo(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `${n}/99를 기약분수로 고치면 ${answer}이다.` }] : []),
       ...(level === 'high' ? [{ text: '분모 99는 9×11이므로 분자와 공통인 인수가 있는지 확인한다.' }] : []),
     ],
-    speech: [
-      `순환마디가 ${text[0]} 하고 ${text[1]}인 소수를 분수로 고치자.`,
-      `백 배에서 자신을 빼면 분모가 99가 돼. 분자는 ${n}이야.`,
-      `약분하면 ${answer}이야.`,
-      level === 'high' ? '99는 9 곱하기 11이라서, 분자와 겹치는 인수가 있는지 봐.' : '두 자리가 반복하면 분모는 99야.',
-    ],
+    ...lesson({
+      setup: [`순환마디가 ${text}인 소수를 분수로 바꾸자.`],
+      idea: ['백 배에서 자기 자신을 빼면 분모가 99가 돼.'],
+      calc: [
+        `분자는 ${sayNumber(n)}이고, 분모는 99이야.`,
+        `${sayNumber(n)} 나누기 99는 ${n}/99이야.`,
+      ],
+      answer: `약분하면 ${answer}이야.`,
+      tip: '두 자리가 반복하면 분모는 99야.',
+      calcMarks: ['99'],
+      answerMarks: [answer],
+    }),
     hook: `0.${text}가 계속 반복하면 어떤 분수일까.`,
     visual: `0.${text} 반복`,
     caption: '두 자리 순환소수',
@@ -99,12 +111,18 @@ export function finiteDecimal(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `기약분수로 약분하면 ${answer}이다.`, tex: texFrac(num, den) }] : []),
       ...(level === 'high' ? [{ text: '분모의 소인수가 2와 5뿐이면 유한소수이다. 약분 뒤에도 그 성질은 유지된다.' }] : []),
     ],
-    speech: [
-      `유한소수 ${decimal}을 분수로 바꿔 보자.`,
-      `소수점 아래 자리만큼 10의 거듭제곱을 분모로 두면 ${num} 나누기 ${den}이야.`,
-      `약분하면 ${answer}이야.`,
-      level === 'high' ? '분모를 소인수분해해서 2와 5만 남는지 확인하면 유한소수인지 알 수 있어.' : '유한소수는 분모가 10의 거듭제곱 꼴로 맞춰져.',
-    ],
+    ...lesson({
+      setup: [`유한소수 ${decimal}을 분수로 바꾸자.`],
+      idea: ['소수점 아래 자리수만큼 10의 거듭제곱을 분모로 둬.'],
+      calc: [
+        `소수점 아래는 ${decimal.includes('.') ? decimal.split('.')[1].length : 1}자리라서, 먼저 ${num}/${den}로 써.`,
+        `이 분수는 ${num} 나누기 ${den}이야.`,
+      ],
+      answer: `약분하면 ${answer}이야.`,
+      tip: '분모의 소인수가 2와 5뿐이면 유한소수야.',
+      calcMarks: [String(den)],
+      answerMarks: [answer],
+    }),
     hook: `${decimal}은 분수로 얼마일까.`,
     visual: decimal,
     caption: '유한소수를 기약분수로',

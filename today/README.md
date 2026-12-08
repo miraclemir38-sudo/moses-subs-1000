@@ -76,7 +76,7 @@ Fish TTS에 넣기 전에 문장을 바꿉니다. `rules` 배열은 위에서 �
 - `unit-cm`: 길이 단위를 `units.cm.spoken`으로 맞춥니다. `replaceTail`이 단위 바로 뒤에 있을 때만 `tail`로 바꿉니다. `6센티미터이니까`는 `6센치미터니까`가 되고, `6센치미터야`에는 니까를 붙이지 않습니다.
 - `ratio-colon`: 콜론을 `ratio.joiner`(대)로 바꿉니다. `2:3` → `2대3`, `x:15` → `엑스대십오`, `3의제곱:5의제곱`.
 - `native-times`: `4배`를 `times.native`의 `네`와 `suffix`로 `네 배`.
-- `coef-letter`, `attach-dim`: 계수와 문자, 가로·세로와 숫자를 붙입니다.
+- `coef-letter`, `coef-four`, `minus-attach`, `attach-dim`: 계수와 문자는 붙입니다. 4 뒤에 엑스나 와이가 오면 `네 엑스`처럼 띄어 쓰고, 마이너스는 바로 뒤의 문자나 숫자와 붙입니다.
 
 말투 단어(`digits`, `variables`, `powers`, `phrases`)도 이 파일에 있습니다. 규칙을 더할 때는 `rules`에 객체를 추가하면 되고, 코드는 그 종류를 이미 알 때만 필요합니다. `literal`과 `regex`는 코드 수정 없이 추가됩니다.
 

@@ -1,6 +1,6 @@
 import { int, pick } from '../rng.js'
 import { formatLinear } from '../math.js'
-import { finish } from '../problem.js'
+import { finish, lesson, sayNumber, markExpr } from '../problem.js'
 
 function slopePair(m, b) {
   return `${m}, ${b}`
@@ -30,12 +30,18 @@ export function slopeIntercept(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `x의 계수가 기울기이고, 상수항이 y절편이다.` }] : []),
       ...(level === 'high' ? [{ text: '절편이 음수이면 식은 y = ax-수로 적혀 있다. 부호까지 읽는다.' }] : []),
     ],
-    speech: [
-      `식 ${eq}에서 기울기와 절편을 읽자.`,
-      '엑스 앞의 수가 기울기이고, 혼자 있는 수가 와이절편이야.',
-      `기울기 ${m}, 와이절편 ${b}야.`,
-      level === 'high' ? '마이너스 절편은 빼기 뒤에 숨어 있으니 부호를 빼먹지 마.' : 'y는 엑스 곱하기 기울기 더하기 절편이야.',
-    ],
+    ...lesson({
+      setup: [`일차함수 ${eq}에서 기울기와 절편을 찾자.`],
+      idea: ['엑스 앞의 수가 기울기이고, 혼자 있는 수가 와이절편이야.'],
+      calc: [
+        `엑스 계수는 ${sayNumber(m)}이야.`,
+        `상수항은 ${sayNumber(b)}이야.`,
+      ],
+      answer: `기울기는 ${sayNumber(m)}이고, 와이절편은 ${sayNumber(b)}야.`,
+      tip: '절편이 빼기 뒤에 있으면 부호까지 읽어.',
+      calcMarks: [String(Math.abs(m))],
+      answerMarks: [String(Math.abs(m)), String(Math.abs(b))],
+    }),
     hook: '식만 봐도 기울기가 보인다.',
     visual: eq,
     caption: '기울기와 y절편',
@@ -71,12 +77,19 @@ export function twoPoints(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `한 점을 대입하면 절편은 ${b}이고, 식은 ${answer} 이다.` }] : []),
       ...(level === 'high' ? [{ text: '기울기를 구한 뒤 y-y1 = m(x-x1)에 대입해 정리한다.' }] : []),
     ],
-    speech: [
-      `점 (${x1}, ${y1})과 점 (${x2}, ${y2})를 잇는 직선을 구하자.`,
-      '기울기는 와이 변화량 나누기 엑스 변화량이야.',
-      `기울기는 ${m}이고, 식은 ${answer}이야.`,
-      level === 'high' ? '한 점을 식에 넣어 절편을 정한 뒤, 나머지 점도 맞는지 봐.' : '두 점만 있으면 기울기가 정해져.',
-    ],
+    ...lesson({
+      setup: [`점 (${x1}, ${y1})과 점 (${x2}, ${y2})를 지나는 직선을 구하자.`],
+      idea: ['기울기는 와이 변화량을 엑스 변화량으로 나눈 값이야.'],
+      calc: [
+        `와이 변화량은 ${y2} 빼기 ${y1}이라 ${y2 - y1}이야.`,
+        `엑스 변화량은 ${x2} 빼기 ${x1}이라 ${x2 - x1}이야.`,
+        `${y2 - y1} 나누기 ${x2 - x1}는 ${m}이고, 한 점을 넣으면 절편은 ${sayNumber(b)}이야.`,
+      ],
+      answer: `직선의 식은 ${markExpr(answer)}이야.`,
+      tip: '구한 식에 나머지 점도 넣어 보면 검산이 돼.',
+      calcMarks: [String(y2 - y1), String(x2 - x1)],
+      answerMarks: [markExpr(answer)],
+    }),
     hook: '두 점 사이의 기울기부터 구한다.',
     visual: `(${x1}, ${y1}), (${x2}, ${y2})`,
     caption: '두 점을 지나는 일차함수',
@@ -108,12 +121,18 @@ export function functionValue(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `${m}×${k}+(${b}) = ${y} 이다.` }] : []),
       ...(level === 'high' ? [{ text: '함숫값은 y의 값이다. x에 넣은 결과를 계산한다.' }] : []),
     ],
-    speech: [
-      `함수 ${eq}에 엑스 ${k}를 넣자.`,
-      '엑스가 있는 자리에 수를 넣고 계산하면 와이가 나와.',
-      `값은 ${y}이야.`,
-      level === 'high' ? '음수 곱셈의 부호를 먼저 정하고 절편을 더해.' : '대입하면 끝이야.',
-    ],
+    ...lesson({
+      setup: [`함수 ${eq}에 엑스 ${sayNumber(k)}를 넣자.`],
+      idea: ['엑스 자리에 수를 넣고, 기울기를 곱한 뒤 절편을 더해.'],
+      calc: [
+        `${sayNumber(m)} 곱하기 ${sayNumber(k)}는 ${sayNumber(m * k)}이야.`,
+        `${sayNumber(m * k)} 더하기 ${sayNumber(b)}는 ${sayNumber(y)}이야.`,
+      ],
+      answer: `함숫값은 ${sayNumber(y)}이야.`,
+      tip: '음수를 곱할 때는 부호부터 정해.',
+      calcMarks: [String(Math.abs(m * k))],
+      answerMarks: [String(Math.abs(y))],
+    }),
     hook: '엑스 자리에 수를 넣으면 함숫값이 나온다.',
     visual: `${eq}, x=${k}`,
     caption: '일차함수의 함숫값',

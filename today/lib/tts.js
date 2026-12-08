@@ -126,6 +126,19 @@ function applyRule(text, rule, rules) {
       return `${coef}${rules.variables[variable] || variable}`
     })
   }
+  if (rule.type === 'coef-four') {
+    const word = rules.coefficient.fourWord
+    const gap = rules.coefficient.fourGap
+    const names = rules.coefficient.variables.join('|')
+    return text.replace(new RegExp(`(?<!\\d)4(${names})`, 'g'), `${word}${gap}$1`)
+  }
+  if (rule.type === 'minus-attach') {
+    const neg = rules.coefficient.negative
+    const names = rules.coefficient.variables.join('|')
+    return text
+      .replace(new RegExp(`${neg}\\s+(${names})`, 'g'), `${neg}$1`)
+      .replace(new RegExp(`${neg}\\s+(?=\\d)`, 'g'), neg)
+  }
   if (rule.type === 'attach-dim') {
     const labels = rules.dimensions.labels.join('|')
     return text.replace(new RegExp(`(${labels})\\s+(\\d+)`, 'g'), `$1${rules.dimensions.separator}$2`)

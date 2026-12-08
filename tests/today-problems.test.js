@@ -48,6 +48,12 @@ function check(problem) {
     expect(line).not.toMatch(/니까[\s\S]*니까/)
     expect(line.trim()).toMatch(/[.?]$/)
   }
+  const narration = problem.narration
+  expect(narration.answerAt).toBeGreaterThan(narration.calcFrom)
+  const calcText = spokenLines.slice(narration.calcFrom, narration.answerAt).join('\n')
+  const answerText = spokenLines[narration.answerAt]
+  expect(narration.calcMarks.some((mark) => calcText.includes(mark))).toBe(true)
+  for (const mark of narration.answerMarks) expect(answerText).toContain(mark)
   const captions = buildCaptions(problem, academy)
   expect(captions.youtube).not.toMatch(/학원|청주|상담|https?:\/\/|당근|네이버/)
   expect(captions.youtube).toContain(academy.channelName)

@@ -29,6 +29,12 @@
     "plus": "더하기",
     "minus": "빼기"
   },
+  "coefficient": {
+    "negative": "마이너스",
+    "fourWord": "네",
+    "fourGap": " ",
+    "variables": ["엑스", "와이"]
+  },
   "times": {
     "native": {
       "1": "한",
@@ -90,14 +96,14 @@
     {
       "id": "var-x",
       "type": "regex",
-      "pattern": "(?<![A-Za-z가-힣])x(?![A-Za-z])",
+      "pattern": "(?<![A-Za-z])x(?![A-Za-z])",
       "flags": "g",
       "replacement": "엑스"
     },
     {
       "id": "var-y",
       "type": "regex",
-      "pattern": "(?<![A-Za-z가-힣])y(?![A-Za-z])",
+      "pattern": "(?<![A-Za-z])y(?![A-Za-z])",
       "flags": "g",
       "replacement": "와이"
     },
@@ -107,6 +113,16 @@
       "pattern": "(\\d+)\\s+(엑스|와이|에이|비)",
       "flags": "g",
       "replacement": "$1$2"
+    },
+    {
+      "id": "coef-four",
+      "type": "coef-four",
+      "note": "4 뒤에 엑스나 와이가 오면 네 엑스로 띄어 쓴다"
+    },
+    {
+      "id": "minus-attach",
+      "type": "minus-attach",
+      "note": "마이너스와 바로 뒤의 문자, 숫자는 붙여 쓴다"
     },
     {
       "id": "dim-space",

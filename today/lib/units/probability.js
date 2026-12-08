@@ -1,6 +1,6 @@
 import { int, pick } from '../rng.js'
 import { formatFrac, texFrac } from '../math.js'
-import { finish } from '../problem.js'
+import { finish, lesson } from '../problem.js'
 
 const ONE = {
   even: { num: 1, den: 2, label: '짝수' },
@@ -42,6 +42,7 @@ function fractionProblem(ctx, rng, spec) {
     work: spec.work,
     explanation: spec.explanation,
     speech: spec.speech,
+    narration: spec.narration,
     hook: spec.hook,
     visual: spec.visual,
     caption: spec.caption,
@@ -70,14 +71,20 @@ export function oneDie(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `기약분수로 쓰면 ${formatFrac(event.num, event.den)} 이다.`, tex: texFrac(event.num, event.den) }] : []),
       ...(level === 'high' ? [{ text: `여사건은 1에서 빼므로 ${formatFrac(num, den)} 이다.`, tex: texFrac(num, den) }] : []),
     ],
-    speech: [
-      '주사위 한 개의 경우의 수는 6이야.',
-      complement
-        ? `${withParticle} 아닐 확률은 전체에서 그 확률을 빼면 돼.`
-        : `${withParticle} 나오는 경우를 분자로 둬.`,
-      `확률은 ${formatFrac(num, den)}이야.`,
-      level === 'high' ? '여사건은 1 빼기 그 사건이야. 분모는 그대로 두고 분자만 빼.' : '전체 분의 되는 경우로 쓰면 돼.',
-    ],
+    ...lesson({
+      setup: [`주사위 한 개에서 ${phrase} 나올 확률을 구하자.`],
+      idea: [complement ? '전체 확률 1에서 그 사건의 확률을 빼.' : '되는 경우의 수를 전체 6으로 나눠.'],
+      calc: [
+        `${event.label}는 ${event.num * (6 / event.den)}가지야.`,
+        complement
+          ? `6 빼기 ${event.num * (6 / event.den)}은 ${6 - event.num * (6 / event.den)}가지라서, ${num}/${den}이야.`
+          : `${event.num * (6 / event.den)} 나누기 6은 ${num}/${den}이야.`,
+      ],
+      answer: `기약분수로 쓰면 ${formatFrac(num, den)}이야.`,
+      tip: '분모는 전체 경우의 수야.',
+      calcMarks: ['6', String(event.num * (6 / event.den))],
+      answerMarks: [formatFrac(num, den)],
+    }),
     hook: '확률은 전체 분의 되는 경우이다.',
     visual: `주사위, ${phrase}`,
     caption: '주사위 한 개의 확률',
@@ -128,14 +135,22 @@ export function twoDice(rng, level, ctx) {
         : []),
       ...(level === 'high' ? [{ text: `확률은 ${formatFrac(answerNum, den)} 이다.`, tex: texFrac(answerNum, den) }] : []),
     ],
-    speech: [
-      '주사위 두 개면 전체 경우는 36이야.',
-      event === 'at-least-six'
-        ? '적어도 하나는 여사건으로 구하는 게 짧아. 6이 하나도 없는 25가지를 빼.'
-        : `${label}인 경우를 세면 ${answerNum}가지야.`,
-      `확률은 ${formatFrac(answerNum, den)}이야.`,
-      level === 'high' ? '경우의 수를 빠뜨리지 않으려면 표를 그려.' : '전체 36분의 그 수로 쓰고 약분해.',
-    ],
+    ...lesson({
+      setup: [`주사위 두 개에서 ${label}인 확률을 구하자.`],
+      idea: [event === 'at-least-six' ? '6이 하나도 없는 경우를 전체에서 빼.' : '전체 경우 36에서 조건에 맞는 수를 세.'],
+      calc: [
+        event === 'at-least-six'
+          ? '6이 없는 경우는 5 곱하기 5, 곧 25가지야.'
+          : `조건에 맞는 경우는 ${answerNum}가지야.`,
+        event === 'at-least-six'
+          ? `36 빼기 25는 11이고, 확률은 11/36이야.`
+          : `${answerNum} 나누기 36은 ${answerNum}/36이야.`,
+      ],
+      answer: `기약분수로 쓰면 ${formatFrac(answerNum, den)}이야.`,
+      tip: '두 주사위는 전체 36부터 시작해.',
+      calcMarks: ['36', event === 'at-least-six' ? '25' : String(answerNum)],
+      answerMarks: [formatFrac(answerNum, den)],
+    }),
     hook: '주사위 두 개는 서른여섯 가지부터 시작한다.',
     visual: label,
     caption: '주사위 두 개의 확률',
@@ -164,12 +179,18 @@ export function bag(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `${color} 구슬은 ${num}개이므로 확률은 ${formatFrac(num, total)} 이다.`, tex: texFrac(num, total) }] : []),
       ...(level === 'high' ? [{ text: '꺼낸 뒤 넣지 않는 조건이 없으므로 한 개를 한 번 꺼내는 확률만 구한다.' }] : []),
     ],
-    speech: [
-      `주머니에 빨간 구슬 ${red}개, 파란 구슬 ${blue}개가 있어.`,
-      `전체는 ${total}개야.`,
-      `${color} 구슬이 나올 확률은 ${formatFrac(num, total)}이야.`,
-      level === 'high' ? '어떤 색을 묻는지 분자만 바꿔. 분모는 전체 개수야.' : '원하는 개수 분의 전체가 아니라, 전체 분의 원하는 개수야.',
-    ],
+    ...lesson({
+      setup: [`빨간 구슬 ${red}개와 파란 구슬 ${blue}개가 들어 있어.`],
+      idea: ['원하는 개수를 전체 개수로 나누면 확률이야.'],
+      calc: [
+        `${red} 더하기 ${blue}는 ${total}이야.`,
+        `${num} 나누기 ${total}은 ${num}/${total}이야.`,
+      ],
+      answer: `${color} 구슬의 확률은 ${formatFrac(num, total)}이야.`,
+      tip: '분모는 주머니 안 전체 개수야.',
+      calcMarks: [String(total)],
+      answerMarks: [formatFrac(num, total)],
+    }),
     hook: '확률의 분모는 주머니 안 전체 개수다.',
     visual: `빨강 ${red}, 파랑 ${blue}`,
     caption: '구슬을 꺼낼 확률',

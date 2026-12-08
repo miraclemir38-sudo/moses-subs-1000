@@ -1,6 +1,6 @@
 import { int, pick } from '../rng.js'
 import { formatPoly, ineqAnswer, solveLinearIneq } from '../math.js'
-import { finish } from '../problem.js'
+import { finish, lesson, sayNumber } from '../problem.js'
 
 const OPS = ['<', '>', '≤', '≥']
 const TEX_OP = { '<': '<', '>': '>', '≤': '\\leq', '≥': '\\geq' }
@@ -45,12 +45,18 @@ export function ineqPos(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `x의 계수 ${leftA - rightA}로 나누면 ${answer} 이다.` }] : []),
       ...(level === 'high' ? [{ text: '계수가 양수이므로 부등호의 방향은 바뀌지 않는다.' }] : []),
     ],
-    speech: [
-      '일차부등식은 등식처럼 정리하되, 음수를 곱하거나 나눌 때만 부등호가 뒤집혀.',
-      `이 문제의 계수는 양수라서 방향은 그대로야. 해는 ${answer}이야.`,
-      level !== 'low' ? '양변에서 상수항과 엑스항을 각각 한쪽으로 모아.' : '양변을 계수로 나누면 돼.',
-      level === 'high' ? '양쪽에 엑스가 있으면 먼저 한쪽으로 모아. 계수가 양수인지 확인하고 나눠.' : '계수만 보고 방향을 정해.',
-    ],
+    ...lesson({
+      setup: [`부등식 ${view.plain}을 풀자.`],
+      idea: ['엑스항을 한쪽으로 모으고, 계수가 양수면 부등호는 그대로 둬.'],
+      calc: [
+        `양변을 정리하면 ${leftA - rightA}엑스와 ${sayNumber(rightB - leftB)}이 남아.`,
+        `${sayNumber(rightB - leftB)} 나누기 ${leftA - rightA}는 ${sayNumber(solved.k)}이야.`,
+      ],
+      answer: `해는 엑스가 ${sayNumber(solved.k)} ${{ '<': '보다 작아', '>': '보다 커', '≤': '보다 작거나 같아', '≥': '보다 크거나 같아' }[solved.op]}.`,
+      tip: '양수로 나눌 때는 부등호 방향을 바꾸지 마.',
+      calcMarks: [String(leftA - rightA)],
+      answerMarks: [String(Math.abs(solved.k))],
+    }),
     hook: '부등호 방향을 지켜야 해가 맞다.',
     visual: view.plain,
     caption: '일차부등식의 해',
@@ -87,12 +93,18 @@ export function ineqFlip(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `경계값은 ${k}이고, 해는 ${answer} 이다.` }] : []),
       ...(level === 'high' ? [{ text: '이항으로 x항을 모은 뒤에도 계수가 음수이면 나눌 때 방향을 바꾼다.' }] : []),
     ],
-    speech: [
-      '엑스 앞의 계수가 음수면, 나눌 때 부등호를 뒤집어야 해.',
-      `정리하면 계수가 ${p}이야.`,
-      `그래서 해는 ${answer}이야.`,
-      level === 'high' ? '양쪽에 엑스가 있어도 먼저 모은 다음, 마지막 계수의 부호를 봐.' : '음수로 나누면 방향이 바뀌어.',
-    ],
+    ...lesson({
+      setup: [`부등식 ${view.plain}을 풀자.`],
+      idea: ['엑스 계수가 음수면, 나눌 때 부등호를 뒤집어.'],
+      calc: [
+        `엑스항을 모으면 계수는 ${sayNumber(p)}이야.`,
+        `${sayNumber(rightB - leftB)} 나누기 ${sayNumber(p)}는 ${sayNumber(solved.k)}이고, 부등호는 반대로 바꿔.`,
+      ],
+      answer: `해는 엑스가 ${sayNumber(solved.k)} ${{ '<': '보다 작아', '>': '보다 커', '≤': '보다 작거나 같아', '≥': '보다 크거나 같아' }[solved.op]}.`,
+      tip: '음수로 나누는 순간만 방향을 바꿔.',
+      calcMarks: [String(Math.abs(p))],
+      answerMarks: [String(Math.abs(solved.k))],
+    }),
     hook: '음수로 나누면 부등호는 뒤집힌다.',
     visual: view.plain,
     caption: '부등호가 바뀌는 일차부등식',
@@ -124,12 +136,18 @@ export function ineqCount(rng, level, ctx) {
         { text: `${lo} 이상이면서 ${k}보다 작은 정수를 센다.` },
         { text: `그 개수는 ${count}이다.` },
       ],
-      speech: [
-        '먼저 부등식을 풀어 엑스 범위를 정하고, 그 안의 정수만 세자.',
-        `${plain} 을 풀면 엑스는 ${k}보다 작아.`,
-        `${lo}부터 세면 ${count}개야.`,
-        '끝 수가 포함되는지는 등호가 있는지로 정해.',
-      ],
+      ...lesson({
+        setup: [`부등식 ${plain}을 만족하는 ${lo} 이상의 정수를 세자.`],
+        idea: ['먼저 부등식을 풀어 엑스 범위를 정하고, 그 안의 정수만 세.'],
+        calc: [
+          `${coef}로 나누면 엑스는 ${k}보다 작아.`,
+          `${lo}부터 ${k - 1}까지 세면 ${count}개야.`,
+        ],
+        answer: `정수 해는 ${count}개야.`,
+        tip: '오른쪽 끝에 등호가 없으면 그 수는 빼.',
+        calcMarks: [String(k)],
+        answerMarks: [String(count)],
+      }),
       hook: '해를 구한 뒤, 그 사이의 정수만 세면 된다.',
       visual: `${plain}, x ≥ ${lo}`,
       caption: '부등식의 정수 해',
@@ -160,12 +178,15 @@ export function ineqCount(rng, level, ctx) {
       { text: `작은 쪽 ${start}부터 큰 쪽 ${end}까지 정수를 센다. 개수는 ${count}이다.` },
       ...(level === 'mid' ? [{ text: '등호가 있는 끝은 포함하고, 없는 끝은 빼야 한다. 여기서는 양쪽 모두 포함한다.' }] : []),
     ],
-    speech: [
-      `부등식 ${plain} 안의 정수를 세어 보자.`,
-      level === 'mid' ? '등호가 있으니 양쪽 끝을 둘 다 포함해.' : '오른쪽 끝은 등호가 없으니 포함하지 않아.',
-      `개수는 ${count}이야.`,
-      '수직선에 점을 찍어 보면 빠뜨리지 않아.',
-    ],
+    ...lesson({
+      setup: [`부등식 ${plain}을 만족하는 정수를 세자.`],
+      idea: [hiClosed ? '등호가 있는 끝은 포함하고, 없는 끝은 빼.' : '오른쪽 끝은 등호가 없으니 포함하지 않아.'],
+      calc: [`작은 쪽 ${start}에서 큰 쪽 ${end}까지면, ${end} 빼기 ${start} 더하기 1은 ${count}이야.`],
+      answer: `정수 해는 ${count}개야.`,
+      tip: '수직선에 점을 찍으면 빠뜨리지 않아.',
+      calcMarks: [String(end), String(start)],
+      answerMarks: [String(count)],
+    }),
     hook: '등호가 있으면 그 정수도 포함이다.',
     visual: plain,
     caption: '정수 해의 개수',

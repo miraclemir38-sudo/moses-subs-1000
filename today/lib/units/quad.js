@@ -1,5 +1,5 @@
 import { int, pick } from '../rng.js'
-import { finish } from '../problem.js'
+import { finish, lesson } from '../problem.js'
 
 const RHOMBUS = [
   [3, 4, 5],
@@ -33,12 +33,18 @@ export function paraAngle(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `마주 보는 각은 서로 같으므로 ${angle}°이고, 그 합은 ${2 * angle}° 이다.` }] : []),
       ...(level === 'high' ? [{ text: '마주 보는 두 각은 각각 같은 크기이므로 합은 한 각의 2배이다.' }] : []),
     ],
-    speech: [
-      `평행사변형의 한 각이 ${angle}도야.`,
-      '이웃한 각은 합이 180도이고, 마주 보는 각은 서로 같아.',
-      `구하는 값은 ${answer}도야.`,
-      level === 'high' ? '마주 보는 각이 두 개니까 합은 그 각의 두 배야.' : '평행사변형은 대각이 같고 이웃각은 평각을 이뤄.',
-    ],
+    ...lesson({
+      setup: [`평행사변형의 한 각이 ${angle}도야.`],
+      idea: ['이웃한 각의 합은 180도이고, 마주 보는 각은 서로 같아.'],
+      calc: [
+        `180 빼기 ${angle}는 ${180 - angle}이야.`,
+        ...(ask === 'opposite-sum' ? [`마주 보는 각 ${angle}을 두 번 더하면 ${2 * angle}이야.`] : [`마주 보는 각은 그대로 ${angle}도야.`]),
+      ],
+      answer: `구하는 각은 ${answer}도야.`,
+      tip: '평행사변형은 대각이 같고, 이웃각은 평각을 이뤄.',
+      calcMarks: [String(180 - angle)],
+      answerMarks: [answer],
+    }),
     hook: '평행사변형에서 이웃한 각은 한 직선으로 붙는다.',
     visual: `한 각 ${angle}°`,
     caption: '평행사변형의 각',
@@ -65,12 +71,18 @@ export function paraSide(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `각의 크기 ${angle}°는 대변의 길이를 바꾸지 않는다. 이웃각은 ${180 - angle}°이다.` }] : []),
       ...(level === 'high' ? [{ text: '각을 길이와 섞지 않는다. 마주 보는 변만 읽으면 된다.' }] : []),
     ],
-    speech: [
-      `평행사변형에서 변 에이비는 [[cm:${side}]]이고, 각 에이는 ${angle}도야.`,
-      '마주 보는 변의 길이는 서로 같아.',
-      `그러니까 변 씨디도 [[cm:${side}]]야.`,
-      level === 'high' ? '각의 크기는 길이를 구하는 데 쓰이지 않아. 대변의 성질만 쓰면 돼.' : '대변은 항상 길이가 같아.',
-    ],
+    ...lesson({
+      setup: [`평행사변형에서 변 에이비는 [[cm:${side}]]이고, 각 에이는 ${angle}도야.`],
+      idea: ['마주 보는 변의 길이는 서로 같아. 각의 크기는 길이를 바꾸지 않아.'],
+      calc: [
+        `180 빼기 ${angle}는 ${180 - angle}이지만, 이건 이웃각이야.`,
+        `대변은 주어진 ${side}를 그대로 쓰면 돼.`,
+      ],
+      answer: `변 씨디는 [[cm:${side}]]야.`,
+      tip: '각을 길이와 섞지 말고, 마주 보는 변만 읽어.',
+      calcMarks: [String(side), String(180 - angle)],
+      answerMarks: [String(side)],
+    }),
     hook: '마주 보는 변은 길이가 같다.',
     visual: `AB = ${side}cm`,
     caption: '평행사변형의 대변',
@@ -97,12 +109,19 @@ export function rhombusSide(rng, level, ctx) {
       ...(level !== 'low' ? [{ text: `피타고라스 정리로 ${m}²+${n}² = ${side * side} = ${side}² 이므로 변의 길이는 ${side} cm 이다.` }] : []),
       ...(level === 'high' ? [{ text: '대각선 전체 길이가 아니라 이등분된 길이를 직각삼각형의 두 변으로 쓴다.' }] : []),
     ],
-    speech: [
-      `마름모의 두 대각선은 [[cm:${2 * m}]]와 [[cm:${2 * n}]]야.`,
-      '대각선은 서로를 수직으로 이등분해서, 직각삼각형의 두 변은 그 절반이야.',
-      `${m}의제곱 더하기 ${n}의제곱이 ${side}의제곱이니까, 한 변은 [[cm:${side}]]야.`,
-      level === 'high' ? '전체 대각선을 그대로 넣지 말고, 이등분한 길이를 넣어.' : '절반으로 직각삼각형을 만들면 변이 나와.',
-    ],
+    ...lesson({
+      setup: [`마름모의 두 대각선은 [[cm:${2 * m}]]와 [[cm:${2 * n}]]야.`],
+      idea: ['대각선은 서로를 수직이등분하니까, 직각삼각형의 두 변은 그 절반이야.'],
+      calc: [
+        `절반은 ${m}과 ${n}이야.`,
+        `${m}의제곱은 ${m * m}이고, ${n}의제곱은 ${n * n}이야.`,
+        `${m * m} 더하기 ${n * n}은 ${side * side}이고, 이것은 ${side}의제곱이야.`,
+      ],
+      answer: `한 변은 [[cm:${side}]]야.`,
+      tip: '대각선 전체가 아니라 이등분한 길이를 넣어.',
+      calcMarks: [String(m * m), String(side * side)],
+      answerMarks: [String(side)],
+    }),
     hook: '마름모 대각선은 수직으로 만난다.',
     visual: `대각선 ${2 * m}cm, ${2 * n}cm`,
     caption: '마름모의 대각선과 변',

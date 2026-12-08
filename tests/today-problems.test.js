@@ -57,14 +57,43 @@ function check(problem) {
   for (let index = 1; index < spokenLines.length; index += 1) {
     expect(spokenLines[index]).not.toBe(spokenLines[index - 1])
   }
+  const narration = problem.narration
   const gradeCode = String(problem.unitId || '').split('-')[0]
   if (gradeCode !== 'm2') {
+    const closingNumber = (line) => {
+      const found = [...line.matchAll(/마이너스\d+|\d+/g)]
+      return found.length ? found[found.length - 1][0] : ''
+    }
+    const statesResult = (line) => /(마이너스\d+|\d+)(이야|야)\.?$/.test(line.trim())
+    const hasOperation = (line) => /더하|빼|곱하|나누|제곱/.test(line)
+    const lastCalc = spokenLines[narration.answerAt - 1] || ''
+    const answerLine = spokenLines[narration.answerAt] || ''
+    const number = closingNumber(lastCalc)
+    const restates = Boolean(number && number === closingNumber(answerLine) && statesResult(lastCalc) && statesResult(answerLine) && !hasOperation(answerLine))
+    expect(restates, `${lastCalc} / ${answerLine}`).toBe(false)
+    const idea = spokenLines[narration.calcFrom - 1] || ''
+    const tip = spokenLines[narration.answerAt + 1] || ''
+    const compact = (line) => line.replace(/마이너스/g, '').replace(/\d+/g, '').replace(/[^\uac00-\ud7a3]/g, '')
+    const ideaText = compact(idea)
+    const tipText = compact(tip)
+    if (ideaText.length >= 6 && tipText.length >= 6) {
+      let repeated = ''
+      for (let size = Math.min(12, ideaText.length); size >= 6 && !repeated; size -= 1) {
+        for (let start = 0; start + size <= ideaText.length; start += 1) {
+          const piece = ideaText.slice(start, start + size)
+          if (tipText.includes(piece)) {
+            repeated = piece
+            break
+          }
+        }
+      }
+      expect(repeated, `${idea} / ${tip}`).toBe('')
+    }
     for (const line of spokenLines) {
       expect(line, line).not.toMatch(/-\d/)
       expect(line, line).not.toMatch(/[A-Za-z()]/)
     }
   }
-  const narration = problem.narration
   expect(narration.answerAt).toBeGreaterThan(narration.calcFrom)
   const calcLines = spokenLines.slice(narration.calcFrom, narration.answerAt)
   for (const line of calcLines) expect(line, line).toMatch(/\d/)

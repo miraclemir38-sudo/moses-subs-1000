@@ -30,6 +30,15 @@
         text-align: center;
         line-height: 1.5;
       }
+      .boot button {
+        margin-top: 16px;
+        font: inherit;
+        color: #0b2b3e;
+        background: #f4f7f8;
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 18px;
+      }
     </style>
   </head>
   <body>
@@ -37,6 +46,17 @@
     <noscript>
       <p class="boot">이 계기판은 자바스크립트가 켜져 있어야 합니다.</p>
     </noscript>
+    <script>
+      window.setTimeout(function () {
+        var app = document.getElementById('app')
+        if (!app || !app.classList.contains('boot')) return
+        app.innerHTML =
+          '<p>화면을 불러오지 못했어요</p><p><button type="button" id="reopen">다시 열기</button></p>'
+        document.getElementById('reopen').addEventListener('click', function () {
+          location.reload()
+        })
+      }, 8000)
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

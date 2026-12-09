@@ -32,11 +32,29 @@ export function youtubeUrl(path, params) {
   return url
 }
 
+const FETCH_TIMEOUT_MS = 12000
+
+function fetchWithTimeout(fetchImpl, url, init = {}) {
+  const controller = new AbortController()
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new Error('timeout'))
+    }, FETCH_TIMEOUT_MS)
+  })
+  const network = Promise.resolve()
+    .then(() => fetchImpl(url, { ...init, signal: controller.signal }))
+    .finally(() => clearTimeout(timer))
+  network.catch(() => {})
+  return Promise.race([network, timeout])
+}
+
 async function yt(path, params, fetchImpl) {
   const url = youtubeUrl(path, params)
   let response
   try {
-    response = await fetchImpl(url, { cache: 'no-store' })
+    response = await fetchWithTimeout(fetchImpl, url, { cache: 'no-store' })
   } catch {
     throw new ApiError('인터넷 연결을 확인해 주세요.')
   }
@@ -190,7 +208,7 @@ export async function fetchVideoTitles(apiKey, ids, fetchImpl = fetch) {
 
 export async function loadRemoteHistory(fetchImpl, url) {
   try {
-    const response = await fetchImpl(url, { cache: 'no-store' })
+    const response = await fetchWithTimeout(fetchImpl, url, { cache: 'no-store' })
     if (!response?.ok) return { channelId: null, snapshots: [] }
     const data = await response.json()
     return {

@@ -1,5 +1,6 @@
-const CACHE = 'subs1000-v3'
+const CACHE = 'subs1000-v4'
 const PRECACHE = __PRECACHE__
+const NETWORK_TIMEOUT_MS = 4000
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -64,10 +65,33 @@ async function routeFetch(event, request) {
   return networkFirst(request)
 }
 
+function fetchWithTimeout(request, ms) {
+  const controller = new AbortController()
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new Error('timeout'))
+    }, ms)
+  })
+  // navigate 요청에 RequestInit을 넘기면 브라우저가 fetch를 거절한다. 중단 신호는 그 외 요청에만 붙이고, 대기는 경주로 끊는다.
+  const network = (
+    request.mode === 'navigate' ? fetch(request) : fetch(request, { signal: controller.signal })
+  ).finally(() => clearTimeout(timer))
+  network.catch(() => {})
+  return Promise.race([network, timeout])
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(CACHE)
+  // 스타일시트는 첫 화면을 막는다. 이미 캐시된 파일까지 4초를 기다리면
+  // 탐색 제한 뒤에 한 번 더 걸려 셸이 8초쯤에야 그려진다.
+  if (request.mode !== 'navigate') {
+    const cached = await caches.match(request)
+    if (cached) return cached
+  }
   try {
-    const response = await fetch(request)
+    const response = await fetchWithTimeout(request, NETWORK_TIMEOUT_MS)
     if (response.ok) cache.put(request, response.clone())
     return response
   } catch {
